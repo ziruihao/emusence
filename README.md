@@ -16,7 +16,7 @@ npm run build
 npm start
 ```
 
-Open [localhost on port 4817](http://localhost:4817). Select **Play music** to start the school and the opening crescendo. Choose **Off** for a silent simulation or **MIDI** for the first available MIDI output. Web MIDI requires a compatible browser and localhost or HTTPS.
+Open [localhost on port 4817](http://localhost:4817). The guided pond and poem start automatically. Choose **Off** for a silent simulation or **MIDI** for the first available MIDI output. Web MIDI requires a compatible browser and localhost or HTTPS.
 
 Click or tap the water to place a lily pad and direct predators toward it. The red needle tracks the school's heading and the dark needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
 
@@ -24,8 +24,8 @@ Click or tap the water to place a lily pad and direct predators toward it. The r
 
 | URL | Opening |
 | --- | --- |
-| [2026 guided](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or select **Enable sound** to start the crescendo. The controls appear after the poem. |
-| [2026 zero-shot](http://localhost:4817/?version=2026-0-shot) | The default illustrated pond waits for **Play music**. |
+| [2026 guided (default)](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or select **Enable sound** to start the crescendo. The controls appear after the poem. |
+| [2026 zero-shot](http://localhost:4817/?version=2026-0-shot) | The illustrated pond waits for **Play music**. |
 | [2023](http://localhost:4817/?version=2023) | The original sketch from commit `e392766` starts on click. |
 
 These links use the local development server. The same query parameters work on the deployed site. The 2023 build shares the unchanged clustering library, audio assets, and typeface with the main build.
