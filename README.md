@@ -4,6 +4,32 @@
 
 [[Web demo](https://emusence.onrender.com)] and [[GitHub](https://github.com/ziruihao/emusence)]
 
+![Emusence koi pond with orchestral controls](docs/pond.jpg)
+
+## Run locally
+
+With Node.js, npm and Python 3 installed, run the following from the project root.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open [localhost on port 4817](http://localhost:4817). Select **Play music** to start the school and the opening crescendo. Choose **Off** for a silent simulation or **MIDI** for the first available MIDI output. Web MIDI requires a compatible browser and localhost or HTTPS.
+
+Click or tap the water to place a lily pad and direct predators toward it. The red needle tracks the school's heading and the dark needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
+
+## Cloudflare Pages
+
+Connect `ziruihao/emusence` with production branch `main`. Use the repository root, no framework preset, build command `npm run build`, and output directory `dist`. Enable automatic production builds and preview deployments for pull requests. Pages serves the static files directly. The Python server is only for local development.
+
+The long cache lifetime in `public/_headers` applies only to audio assets with content hashes in their filenames.
+
+## Original project notes
+
+The following write-up and images document the original performance and interface.
+
 <img width="1373" alt="cover" src="https://github.com/ziruihao/emusence/assets/45774151/31e3dc91-4e2a-43b9-918c-75e83e76183c">
 
 ```

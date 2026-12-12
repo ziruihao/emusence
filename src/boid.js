@@ -1,9 +1,6 @@
-import { clusterColorMap, clusters, options, UI } from ".";
+import { clusters, options, UI } from ".";
+import { drawFish } from "./pond";
 import p5 from "p5";
-
-export const SHAPE = [
-  4, 7, 8, 9, 9, 10, 10, 9, 9, 9, 8, 8, 7, 7, 6, 5, 4, 3, 3, 3
-]
 
 // Referenced https://github.com/Niraj22/Flocking-simulation as starting point
 export default class Boid {
@@ -13,14 +10,13 @@ export default class Boid {
     this.speed = speed;
     this.velocity = p5.Vector.random2D();
     this.velocity.setMag(this.speed);
-    this.prevHeading = this.velocity.heading();
+    this.prevHeading = p.degrees(this.velocity.heading());
     this.headingDelta = 0;
     this.fleeing = 0;
-    this.trail = [];
+    this.pattern = Math.floor(p.random(10000));
     this.musicPlayer = musicPlayer;
     this.cluster = 0;
     this.debug = false;
-    this.TRAIL_LEN = SHAPE.length
   }
 
   edges() {
@@ -52,11 +48,7 @@ export default class Boid {
     return wander;
   }
 
-  iterate() {
-    this.trail.push(this.position.copy());
-    if (this.trail.length > this.TRAIL_LEN) {
-      this.trail.shift();
-    }
+  iterate(tick) {
     this.position.add(this.velocity);
     if (this.newVelocity.mag() > 0) {
       this.velocity.add(this.newVelocity);
@@ -66,7 +58,7 @@ export default class Boid {
         this.velocity.setMag(this.speed);
       }
     }
-    if (this.p.frameCount % 60 == 0 && this.prevHeading) {
+    if (tick % 60 == 0) {
       const decay = 1;
       let diff = this.p.abs(
         this.p.degrees(this.velocity.heading()) - this.prevHeading
@@ -85,58 +77,18 @@ export default class Boid {
       : 0;
   }
 
-  flashMusicalOrb() {
-    this.orbOpacity = this.p.lerp(
-      this.orbOpacity ?? 0.0,
-      this.playingMusic ? 0.4 : 0.0,
-      0.05
+  draw(tick) {
+    drawFish(
+      this,
+      !this.musicPlayer,
+      options.showClusters,
+      options.showOrbs,
+      tick
     );
-
-    if (this.orbOpacity > 0) {
-      this.p.strokeWeight(0);
-      this.p.fill(255, this.orbOpacity * 255); // Set the fill color with the calculated opacity
-      this.p.circle(this.position.x, this.position.y, 60 + this.getNeighbors()); // Draw the orb at the center of the canvas
-    }
-  }
-
-  draw() {
-    let color = options.showClusters
-      ? clusterColorMap[this.cluster]
-      : [195, 108, 59];
-    this.p.stroke(...color);
-    this.p.point(this.position.x, this.position.y);
-    let prevPos;
-    this.trail.slice().reverse().forEach((pos, i) => {
-      let decay = (this.TRAIL_LEN - i) / this.TRAIL_LEN;
-      this.p.strokeWeight(SHAPE[i]);
-      if (i == 6) {
-        const spine = p5.Vector.sub(pos, prevPos);
-        // draw two iscocoles triangles orthogonal to the spine as the fins of the fish
-        const left = p5.Vector.add(pos, spine.copy().rotate(-Math.PI / 2).setMag(SHAPE[i] / 3));
-        const right = p5.Vector.add(pos, spine.copy().rotate(Math.PI / 2).setMag(SHAPE[i] / 3));
-        if (p5.Vector.dist(prevPos, pos) < 50) {
-          this.p.triangle(prevPos.x, prevPos.y, pos.x, pos.y, left.x, left.y)
-          this.p.triangle(prevPos.x, prevPos.y, pos.x, pos.y, right.x, right.y)
-        }
-      }
-      // this.p.stroke(...color, 255 * decay);
-      this.p.stroke(...((i / 3) % 2 == 0 ? (color.map(c => 200)) : color), 255);
-      this.p.point(pos.x, pos.y);
-      prevPos = pos;
-    });
-    if (options.showOrbs) {
-      this.flashMusicalOrb();
-    }
-
-    if (this.debug) {
-      this.p.strokeWeight(0);
-      this.p.fill(255, 30);
-      this.p.circle(this.position.x, this.position.y, 60);
-    }
   }
 
   getDistanceFrom(x, y) {
-    return this.p.dist(this.position.x, this.position.y, x, y);
+    return Math.sqrt((this.position.x - x) ** 2 + (this.position.y - y) ** 2);
   }
 
   setCluster(c) {
@@ -151,9 +103,9 @@ export default class Boid {
     this.debug = false;
   }
 
-  async playMusic() {
+  playMusic(tick) {
     let neighbors = this.getNeighbors();
-    const PLAY_INTERVAL_FRAMES = Math.floor(60 / UI.cadence.value());
+    const PLAY_INTERVAL_FRAMES = Math.floor(60 / Number(UI.cadence.value));
     let chance = 1 * PLAY_INTERVAL_FRAMES;
     const alarm =
       (this.headingDelta > 80 && this.fleeing > 0) || this.fleeing == 2;
@@ -169,7 +121,7 @@ export default class Boid {
     }
     if (
       !this.playingMusic &&
-      this.p.frameCount % PLAY_INTERVAL_FRAMES == 0 &&
+      tick % PLAY_INTERVAL_FRAMES == 0 &&
       this.p.random(5000) < chance
     ) {
       this.playingMusic = true;

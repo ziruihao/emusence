@@ -1,5 +1,5 @@
 import p5 from "p5";
-import Boid, { SHAPE } from "./boid";
+import Boid from "./boid";
 export default class Predator extends Boid {
   constructor(x, y, speed, p) {
     super(x, y, speed, p);
@@ -65,22 +65,5 @@ export default class Predator extends Boid {
     this.newVelocity.add(wander);
     this.newVelocity.add(hunt);
     this.newVelocity.add(waypoint);
-  }
-
-  draw() {
-    const color = [155, 37, 42]
-    this.p.stroke(...color);
-    this.p.point(this.position.x, this.position.y);
-    this.trail.slice().reverse().forEach((pos, i) => {
-      const decay = (this.TRAIL_LEN - i) / this.TRAIL_LEN;
-      this.p.strokeWeight(SHAPE[i] * 2);
-      this.p.stroke(...color, 255 * decay);
-      this.p.point(pos.x, pos.y);
-    });
-    if (this.debug) {
-      this.p.strokeWeight(0);
-      this.p.fill(255, 10);
-      this.p.circle(this.position.x, this.position.y, 100);
-    }
   }
 }

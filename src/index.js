@@ -1,362 +1,330 @@
-import Flocker from "./flocker.js";
-import Predator from "./predator.js";
-import { MusicPlayer } from "./music.js";
-import jDBSCAN from "./jDBScan.js";
+import Flocker from "./flocker";
+import Predator from "./predator";
+import { MusicPlayer } from "./music";
+import jDBSCAN from "./jDBScan";
 import p5 from "p5";
-import * as Tone from 'tone'
+import { paintPond, randomSource } from "./pond";
 
-let font;
+const $ = (id) => document.getElementById(id);
+export const UI = {
+  volume: $("volume"),
+  cadence: $("cadence"),
+  population: $("population"),
+};
+export const options = { showClusters: false, showOrbs: true };
 export const flock = [];
 export let clusters = [];
-export let obstacles = [];
-export const options = {
-  showClusters: false,
-  showOrbs: true
-};
-let musicPlayer;
-let paused = false;
-let started = false;
-let startFrameCount = 0;
-export const UI = {
-  cadence: null,
-  population: null,
-  audioMode: null,
-  volume: null,
-  addPredator: null,
-  removePredator: null,
-  clusters: null,
-  orbs: null,
-  clearObstacles: null,
-};
+const obstacles = [];
+const player = new MusicPlayer();
+let running = false,
+  mode = "BROWSER",
+  loading = false;
+let timeout;
+function notice(text) {
+  clearTimeout(timeout);
+  $("message").textContent = text;
+  timeout = setTimeout(() => ($("message").textContent = ""), 4500);
+}
 
-const sketch = (p) => {
-  let pos = 200;
-  let mouseObstacle = {
-    e1: p.random(100, 110),
-    e2: p.random(100, 110),
-    lx1a: p.random(8, 16),
-    lx1b: p.random(-6, 6),
-    ly1a: p.random(8, 16),
-    ly1b: p.random(-6, 6),
-    lx2a: p.random(35, 45),
-    lx2b: p.random(-6, 6),
-    ly2a: p.random(35, 45),
-    ly2b: p.random(-6, 6),
+function updatePlayback() {
+  $("verse").hidden = !running;
+  $("play").disabled = loading;
+  $("play").classList.toggle("running", running);
+  $("play").querySelector("span").textContent = loading
+    ? "Loading…"
+    : running
+    ? "Pause"
+    : mode === "NONE"
+    ? "Play"
+    : "Play music";
+  document.querySelectorAll("[data-mode]").forEach((el) => {
+    el.disabled = loading;
+    el.setAttribute("aria-pressed", el.dataset.mode === mode);
+  });
+}
+async function play(nextMode) {
+  if (loading) return;
+  loading = true;
+  player.stopAll();
+  const previous = running;
+  running = false;
+  updatePlayback();
+  try {
+    await player.switchMode(nextMode);
+    mode = nextMode;
+    running = true;
+  } catch (error) {
+    running = previous;
+    notice(error.message);
+  } finally {
+    loading = false;
+    updatePlayback();
   }
-
-  p.preload = () => {
-    font = p.loadFont('font.ttf');
+}
+function toggle() {
+  if (running) {
+    running = false;
+    player.stopAll();
+    updatePlayback();
+  } else play(mode);
+}
+function recluster() {
+  if (!flock.length) {
+    clusters = [];
+    return;
   }
+  const scanner = jDBSCAN()
+    .eps(60)
+    .minPts(4)
+    .distance("EUCLIDEAN")
+    .data(flock.map((b) => ({ x: b.position.x, y: b.position.y })));
+  scanner().forEach((c, i) => flock[i].setCluster(c));
+  clusters = scanner.getClusters();
+}
+function wireControls() {
+  for (const input of Object.values(UI)) {
+    const update = () => {
+      input.style.setProperty("--value", (input.value / input.max) * 100 + "%");
+      document.querySelector('output[for="' + input.id + '"]').value =
+        input.value + (input === UI.volume ? "%" : "");
+    };
+    update();
+    input.addEventListener("input", update);
+  }
+  $("play").onclick = toggle;
+  updatePlayback();
+  document.querySelectorAll("[data-mode]").forEach(
+    (el) =>
+      (el.onclick = () => {
+        if (running) play(el.dataset.mode);
+        else {
+          mode = el.dataset.mode;
+          updatePlayback();
+        }
+      })
+  );
+  $("clusters").onchange = (e) => (options.showClusters = e.target.checked);
+  $("orbs").onchange = (e) => (options.showOrbs = e.target.checked);
+  const fold = (closed) => {
+    $("fold").setAttribute("aria-expanded", !closed);
+    $("controls").hidden = closed;
+  };
+  const compact = matchMedia("(max-width:820px),(max-height:670px)");
+  fold(compact.matches);
+  compact.onchange = (e) => fold(e.matches);
+  $("fold").onclick = () => fold(!$("controls").hidden);
+  const dialog = document.querySelector("dialog");
+  $("info").onclick = () => dialog.showModal();
+  $("expand").hidden = !document.fullscreenEnabled;
+  $("expand").onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      notice("Fullscreen is unavailable here.");
+    }
+  };
+  document.onfullscreenchange = () =>
+    $("expand").setAttribute(
+      "aria-label",
+      document.fullscreenElement ? "Exit fullscreen" : "Enter fullscreen"
+    );
+  document.addEventListener("keydown", (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || dialog.open) return;
+    switch (e.key.toLowerCase()) {
+      case "p":
+        toggle();
+        break;
+      case "c":
+        recluster();
+        break;
+      case "x":
+        player.stopAll();
+        break;
+    }
+  });
+}
 
+new p5((p) => {
+  let tick = 0,
+    fishCount = 0,
+    hover;
+  const rand = randomSource(723);
+  function addFish() {
+    // Stagger three schools along elliptical arcs for the opening composition.
+    const group = fishCount % 10;
+    let x, y, a;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const [cx, cy, rx, ry, start, sweep] =
+        group < 6
+          ? [0.59, 0.52, 0.245, 0.34, -3.7, 3.55]
+          : group < 9
+          ? [0.65, 0.5, 0.24, 0.32, 0.08, 2.45]
+          : [0.96, 0.24, 0.26, 0.31, 1.58, 1.25];
+      a = start + sweep * rand();
+      const spread = (rand() + rand() - 1) * 0.16;
+      x = (cx + Math.cos(a) * (rx + spread)) * p.width;
+      y = (cy + Math.sin(a) * (ry + spread)) * p.height;
+      if (p.width <= 820) x = (x - p.width * 0.2) * 1.18;
+      const gap =
+        Math.min(46, Math.sqrt((p.width * p.height) / 740)) *
+        (1 - attempt / 85);
+      if (
+        flock.every((b) => b.getDistanceFrom(x, y) > gap) &&
+        obstacles.every((o) => Math.hypot(x - o.x, y - o.y) > o.r + gap * 0.55)
+      )
+        break;
+    }
+    x = p.constrain(x, 12, p.width - 12);
+    y = p.constrain(y, 12, p.height - 12);
+    const fish = new Flocker(x, y, p.random(2.7, 3.3), p, player);
+    fish.velocity.setHeading(a + Math.PI / 2 + (rand() - 0.5) * 0.85);
+    flock.push(fish);
+    fishCount++;
+  }
+  function syncPopulation() {
+    while (fishCount < UI.population.value) addFish();
+    while (fishCount > UI.population.value) {
+      flock.splice(
+        flock.findLastIndex((b) => b instanceof Flocker),
+        1
+      );
+      fishCount--;
+    }
+    recluster();
+  }
+  function repaint() {
+    paintPond(p, obstacles);
+    $("clear").disabled = !obstacles.length;
+  }
+  function predators() {
+    const n = flock.length - fishCount;
+    $("count").value = n;
+    $("minus").disabled = n === 0;
+    recluster();
+  }
   p.setup = () => {
-    musicPlayer = new MusicPlayer();
-    p.createCanvas(p.windowWidth, p.windowHeight);
-
-    UI.audioMode = p.createRadio();
-    UI.audioMode.pos = pos
-    UI.audioMode.option("BROWSER", "Web audio");
-    UI.audioMode.option("MIDI", "MIDI");
-    UI.audioMode.option("NONE", "None");
-    UI.audioMode.style("color", "white");
-    UI.audioMode.selected("NONE");
-    UI.audioMode.changed(() => {
-      musicPlayer.switchMode(UI.audioMode.value()).then(mode => {
-        UI.audioMode.selected(mode);
+    p.pixelDensity(Math.min(devicePixelRatio, 2));
+    const pond = document.createElement("canvas");
+    pond.id = "pond";
+    document.body.prepend(pond);
+    const leaves = document.createElement("canvas");
+    leaves.id = "leaves";
+    document.body.append(leaves);
+    const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
+    canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
+    wireControls();
+    for (const [x, y, seed] of [
+      [0.38, 0.28, 2.4],
+      [0.83, 0.64, 1.1],
+      [0.36, 0.78, 3.6],
+    ]) {
+      obstacles.push({
+        x: p.width * x,
+        y: p.height * y,
+        r: Math.min(54, p.width * 0.061),
+        seed,
       });
-    })
-    UI.audioMode.position(50, pos);
-    pos += 50
-    UI.volume = p.createSlider(0, 100, 50);
-    UI.volume.pos = pos;
-    UI.volume.value(50);
-    UI.volume.position(50, pos);
-    pos += 50
-    UI.cadence = p.createSlider(0, 15, 1);
-    UI.cadence.pos = pos;
-    UI.cadence.value(5);
-    UI.cadence.position(50, pos);
-    pos += 50
-    UI.population = p.createSlider(0, 240, 5);
-    UI.population.pos = pos;
-    UI.population.value(120);
-    UI.population.position(50, pos);
-    pos += 50
-    UI.addPredator = p.createButton("+").mousePressed(() => {
+    }
+    repaint();
+    syncPopulation();
+    UI.population.oninput = syncPopulation;
+    $("plus").onclick = () => {
       flock.push(
         new Predator(
-          p.random(p.windowWidth),
-          p.random(p.windowHeight),
+          p.random(p.width),
+          p.random(p.height),
           p.random(4.7, 5.3),
           p
         )
       );
-    });
-    UI.addPredator.position(50, pos);
-    UI.addPredator.pos = pos;
-    UI.removePredator = p.createButton("−").mousePressed(() => {
-      const i = flock.findIndex(boid => boid instanceof Predator)
-      flock.splice(i, 1)
-    });
-    UI.removePredator.position(80, pos);
-    UI.removePredator.pos = pos;
-    pos += 50
-    UI.clusters = p
-      .createButton("Toggle clusters")
-      .mousePressed(() => {
-        options.showClusters = !options.showClusters;
-      });
-    UI.clusters.position(50, pos);
-    pos += 50
-    UI.orbs = p
-      .createButton("Toggle orbs")
-      .mousePressed(() => {
-        options.showOrbs = !options.showOrbs;
-      });
-    UI.orbs.position(50, pos);
-    pos += 50
-    UI.clearObstacles = p
-      .createButton("Clear obstacles")
-      .mousePressed(() => {
-        obstacles = [];
-      });
-    UI.clearObstacles.position(50, pos);
-    pos += 50
-
-    Object.values(UI).forEach((el) => {el.hide()})
-
-    for (let i = 0; i < 3; i += 1) {
+      predators();
+    };
+    $("minus").onclick = () => {
+      const i = flock.findIndex((b) => b instanceof Predator);
+      if (i >= 0) flock.splice(i, 1);
+      predators();
+    };
+    $("clear").onclick = () => {
+      obstacles.length = 0;
+      repaint();
+    };
+    canvas.onpointermove = (e) =>
+      (hover = e.pointerType === "mouse" ? [e.clientX, e.clientY] : null);
+    canvas.onpointerleave = () => (hover = null);
+    canvas.onclick = (e) => {
+      const x = e.clientX,
+        y = e.clientY;
+      for (const b of flock) if (b instanceof Predator) b.setWaypoint(x, y);
       obstacles.push({
-        x: p.random(p.windowWidth), y: p.random(p.windowHeight),
-        e1: p.random(100, 110),
-        e2: p.random(100, 110),
-        lx1a: p.random(8, 16),
-        lx1b: p.random(-6, 6),
-        ly1a: p.random(8, 16),
-        ly1b: p.random(-6, 6),
-        lx2a: p.random(35, 45),
-        lx2b: p.random(-6, 6),
-        ly2a: p.random(35, 45),
-        ly2b: p.random(-6, 6),
+        x,
+        y,
+        r: Math.min(52, p.width * 0.065),
+        seed: 4 + rand() * 6.28,
       });
-    }
+      repaint();
+    };
   };
-
+  p.windowResized = () => {
+    const sx = p.windowWidth / p.width,
+      sy = p.windowHeight / p.height;
+    for (const obj of [...obstacles, ...flock.map((b) => b.position)]) {
+      obj.x *= sx;
+      obj.y *= sy;
+    }
+    for (const o of obstacles) o.r = Math.min(54, p.windowWidth * 0.061);
+    p.resizeCanvas(p.windowWidth, p.windowHeight);
+    repaint();
+    recluster();
+  };
+  // Keep the opening verse and crescendo independent of display frame rate.
+  const verse = document
+    .querySelector("dialog p")
+    .innerText.match(/[^.?]+[.?]/g);
+  let elapsed = 0;
+  let line = -1;
+  function introduction() {
+    if (elapsed >= 12000) return;
+    elapsed += Math.min(p.deltaTime, 150);
+    player.fade = Math.min(1, elapsed / 12000);
+    const next = Math.floor(elapsed / 3000);
+    if (next !== line) {
+      line = next;
+      $("verse").textContent = verse[line]?.trim() || "";
+    }
+  }
   p.draw = () => {
-    if (!paused) {
-      p.background(38, 114, 147);
-
-      p.strokeWeight(0);
-      p.textSize(18);
-      p.textFont(font);
-      if (!started) {
-        p.fill(255);
-        p.text("Click anywhere to begin.", p.windowWidth / 2 - 100, p.windowHeight / 2 - 18)
-        return
+    p.clear();
+    let heading = 0;
+    if (running) {
+      tick++;
+      introduction();
+    }
+    for (const b of flock) {
+      if (running) {
+        b.fly(flock, obstacles);
+        b.iterate(tick);
+        if (b instanceof Flocker) b.playMusic(tick);
       }
-
-      let avgHeading = 0;
-      for (let boid of flock) {
-        boid.fly(flock, obstacles);
-        boid.iterate();
-        boid.draw();
-        if (!(boid instanceof Predator)) {
-          boid.playMusic(flock);
-        }
-        avgHeading += p.degrees(boid.velocity.heading());
-      }
-      avgHeading = avgHeading / flock.length;
-
-      [...obstacles, {...mouseObstacle, x: p.mouseX + 50, y: p.mouseY + 50}].forEach((o, idx) => {
-        p.strokeWeight(0);
-        p.fill(18, 109, 93, idx == obstacles.length ? 100 : 255);
-        p.ellipse(o.x, o.y, o.e1, o.e2);
-        for (let i = 0; i < 8; i += 1) {
-          p.strokeWeight(3);
-          p.stroke(5, 75, 63, idx == obstacles.length ? 100 : 255);
-          p.line(
-            o.x + (o.lx1a + o.lx1b * 0.5) * Math.cos(p.radians(i * 45 + o.lx1b)),
-            o.y + (o.ly1a + o.ly1b * 0.5) * Math.sin(p.radians(i * 45 + o.ly1b)),
-            o.x + o.lx2a * Math.cos(p.radians(i * 45 + o.lx2b)),
-            o.y + o.ly2a * Math.sin(p.radians(i * 45 + o.ly2b)),
-          );
-        }
-      });
-
-      if ((p.frameCount - startFrameCount) < 720) {
-        p.strokeWeight(0);
-        UI.volume.value(50 * ((p.frameCount - startFrameCount) / 720))
-        p.fill(255, 255 * (1 - (p.frameCount - startFrameCount) / 720))
-        p.text("Nature's sounds are beautiful, but they are quiet.", p.windowWidth / 2, p.windowHeight / 3 + 40)
-        if ((p.frameCount - startFrameCount) > 180) {
-          p.fill(255, 255 * (1 - (((p.frameCount - startFrameCount) - 180) / 540)))
-          p.textSize(18);
-          p.text("Drowned out by the noise of our modern world.", p.windowWidth / 2, p.windowHeight / 3 + 80)
-          if ((p.frameCount - startFrameCount) > 360) {
-            p.fill(255, 255 * (1 - (((p.frameCount - startFrameCount) - 360) / 360)))
-            p.textSize(18);
-            p.text("What if we gave nature our instruments?", p.windowWidth / 2, p.windowHeight / 3 + 120)
-            if ((p.frameCount - startFrameCount) > 540) {
-              p.fill(255, 255 * (1 - (((p.frameCount - startFrameCount) - 540) / 180)))
-              p.text("And invite it to conduct a symphony?", p.windowWidth / 2, p.windowHeight / 3 + 160)
-            }
-          }
-        }
-      } else {
-        if ((p.frameCount - startFrameCount) == 720) {
-          Object.values(UI).forEach((el) => {el.show()})
-        }
-        p.fill(255, 255);
-        p.textSize(14);
-        p.textAlign(p.LEFT, p.CENTER);
-        p.text("Audio output", 50, UI.audioMode.pos - 10);
-        p.text("Volume", 50, UI.volume.pos - 10);
-        p.text("Cadence", 50, UI.cadence.pos - 10);
-        p.text("Population", 50, UI.population.pos - 10);
-        p.text("Predators", 50, UI.addPredator.pos - 10);
-        p.textAlign(p.LEFT, p.BOTTOM);
-        p.text(`${Math.round(p.frameRate()), 50, p.windowHeight - 50} FPS`);
-  
-        p.strokeWeight(0);
-        p.fill(255, 150);
-        p.circle(100, 100, 100);
-        p.strokeWeight(2);
-        p.stroke(155, 37, 42, 255);
-        p.line(
-          100,
-          100,
-          100 + 30 * Math.cos(p.radians(avgHeading)),
-          100 + 30 * Math.sin(p.radians(avgHeading))
-        );
-        p.stroke(5, 38, 37, 255);
-        p.strokeWeight(3);
-        p.line(
-          100,
-          100,
-          100 + 30 * Math.cos(p.radians(musicPlayer.getCurrentCirclePos())),
-          100 + 30 * Math.sin(p.radians(musicPlayer.getCurrentCirclePos()))
-        );
-        p.strokeWeight(0);
-        p.fill(0, 255);
-        p.textAlign(p.CENTER, p.CENTER);
-        p.text(`${musicPlayer.currentKey} Major`, 100, 125);
-      }
-
-      if (p.frameCount % 10 == 0) {
-        if (flock.length > UI.population.value()) {
-          flock.splice(0, 1);
-        } else if (flock.length < UI.population.value()) {
-          flock.push(
-            new Flocker(
-              p.random(p.windowWidth),
-              p.random(p.windowHeight),
-              p.random(2.7, 3.3),
-              p,
-              musicPlayer
-            )
-          );
-        }
-        recluster();
-      }
-      if (p.frameCount % 60 == 0) {
-        musicPlayer.processFlockMovement(avgHeading);
-      }
+      b.draw(tick);
+      heading += p.degrees(b.velocity.heading());
+    }
+    heading /= flock.length || 1;
+    if (running && tick % 10 === 0) recluster();
+    if (running && tick % 60 === 0 && flock.length)
+      player.processFlockMovement(heading);
+    if (running && tick % 5 === 0) {
+      const [pointer, key] = document.querySelectorAll("#dial i");
+      pointer.style.transform = "rotate(" + heading + "deg)";
+      key.style.transform = "rotate(" + player.getCurrentCirclePos() + "deg)";
+      document.querySelector("#key span").textContent =
+        player.currentKey + " Major";
+    }
+    if (hover) {
+      p.noFill();
+      p.stroke(78, 98, 67, 90);
+      p.strokeWeight(1);
+      p.circle(...hover, Math.min(104, p.width * 0.13));
     }
   };
-
-  p.mouseClicked = () => {
-    if (!started) {
-      started = true;
-      startFrameCount = p.frameCount;
-      Tone.start().then(() => {
-        console.log('Tone.js started')
-        console.log('%cindex.js line:213 Tone.context.sampleRate', 'color: #007acc;', Tone.context.sampleRate);
-        musicPlayer.switchMode("BROWSER").then(mode => UI.audioMode.selected(mode))
-      })
-    }
-    let x = p.mouseX;
-    let y = p.mouseY;
-    let closestboid;
-    let closestDistance = 100000;
-    for (let boid of flock) {
-      boid.debugOff();
-      let distance = boid.getDistanceFrom(x, y);
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closestboid = boid;
-      }
-      if (boid instanceof Predator) {
-        boid.setWaypoint(p.mouseX, p.mouseY);
-      }
-    }
-    // closestboid.toggleDebug();
-    // if ⇧ is also pressed, add obstacle
-    if (x > 300 || (x <= 300 && y > pos)) {
-      obstacles.push({
-        x: x, y: y,
-        e1: p.random(100, 110),
-        e2: p.random(100, 110),
-        lx1a: p.random(8, 16),
-        lx1b: p.random(-6, 6),
-        ly1a: p.random(8, 16),
-        ly1b: p.random(-6, 6),
-        lx2a: p.random(35, 45),
-        lx2b: p.random(-6, 6),
-        ly2a: p.random(35, 45),
-        ly2b: p.random(-6, 6),
-      });
-    }
-  };
-
-  p.keyPressed = () => {
-    if (p.key === "p") {
-      paused = !paused;
-    }
-    if (p.key === "c") {
-      recluster();
-    }
-    if (p.key === "x") {
-      musicPlayer.stopAll();
-    }
-  };
-};
-
-function recluster() {
-  const points = flock.map((boid) => ({
-    x: boid.position.x,
-    y: boid.position.y,
-  }));
-  const DBScanner = jDBSCAN()
-    .eps(60)
-    .minPts(4)
-    .distance("EUCLIDEAN")
-    .data(points);
-  const clusterAssignments = DBScanner();
-  clusterAssignments.forEach((c, i) => {
-    flock[i].setCluster(c);
-  });
-  clusters = DBScanner.getClusters();
-}
-
-export const clusterColorMap = {
-  0: [200, 200, 200],
-  1: [195, 30, 30],
-  2: [30, 195, 30],
-  3: [30, 30, 195],
-  4: [255, 255, 0],
-  5: [255, 0, 255],
-  6: [0, 255, 255],
-  7: [125, 125, 255],
-  8: [255, 125, 125],
-  9: [125, 255, 125],
-  10: [85, 210, 210],
-  11: [210, 85, 210],
-  12: [210, 210, 85],
-  13: [200, 200, 200],
-  14: [200, 200, 200],
-  15: [200, 200, 200],
-  16: [200, 200, 200],
-  17: [200, 200, 200],
-  18: [200, 200, 200],
-};
-
-new p5(sketch);
+});

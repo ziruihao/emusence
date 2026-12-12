@@ -1,12 +1,205 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="bundle.js"></script>
-    <link rel="stylesheet" href="style.css">
-    <title>Emusence</title>
-</head>
-<body>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Emusence — A generative orchestra</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="bundle.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="mark.svg" alt="" />
+      <h1>Emusence</h1>
+    </header>
+    <nav>
+      <button id="info" aria-label="About Emusence" title="About Emusence">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+      </button>
+      <button id="expand" aria-label="Enter fullscreen" title="Fullscreen">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+          <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        </svg>
+      </button>
+    </nav>
+    <section id="panel">
+      <button id="fold" aria-controls="controls" aria-expanded="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M10 5H3" />
+          <path d="M12 19H3" />
+          <path d="M14 3v4" />
+          <path d="M16 17v4" />
+          <path d="M21 12h-9" />
+          <path d="M21 19h-5" />
+          <path d="M21 5h-7" />
+          <path d="M8 10v4" />
+          <path d="M8 12H3" />
+        </svg>
+        Controls
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m18 15-6-6-6 6" />
+        </svg>
+      </button>
+      <div id="controls">
+        <div class="group">
+          <span id="audioLabel">Audio output</span>
+          <div class="segments" role="group" aria-labelledby="audioLabel">
+            <button data-mode="BROWSER" aria-pressed="true">Web audio</button>
+            <button data-mode="MIDI" aria-pressed="false">MIDI</button>
+            <button data-mode="NONE" aria-pressed="false">Off</button>
+          </div>
+          <label for="volume"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"
+              />
+              <path d="M16 9a5 5 0 0 1 0 6" />
+              <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+            </svg>
+            Volume <output for="volume"></output
+          ></label>
+          <input type="range" id="volume" value="50" max="100" />
+          <label for="cadence"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M2 10v3" />
+              <path d="M6 6v11" />
+              <path d="M10 3v18" />
+              <path d="M14 8v7" />
+              <path d="M18 5v13" />
+              <path d="M22 10v3" />
+            </svg>
+            Cadence <output for="cadence"></output
+          ></label>
+          <input type="range" id="cadence" value="5" max="15" />
+        </div>
+        <div class="group">
+          <label for="population"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M2 16s9-15 20-4C11 23 2 8 2 8" />
+            </svg>
+            Population <output for="population"></output
+          ></label>
+          <input type="range" id="population" value="120" max="240" />
+          <div class="row">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6"
+              />
+              <path d="M18 12v.5" />
+              <path d="M16 17.93a9.77 9.77 0 0 1 0-11.86" />
+              <path
+                d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"
+              />
+              <path
+                d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"
+              />
+              <path
+                d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"
+              />
+            </svg>
+            Predators
+            <div class="counter">
+              <button id="minus" aria-label="Remove predator" disabled>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M5 12h14" />
+                </svg></button
+              ><output id="count">0</output
+              ><button id="plus" aria-label="Add predator">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M5 12h14" />
+                  <path d="M12 5v14" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="group switches">
+          <label
+            >Show clusters<input id="clusters" type="checkbox" role="switch"
+          /></label>
+          <label
+            >Note orbs<input id="orbs" type="checkbox" role="switch" checked
+          /></label>
+          <button id="clear">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"
+              />
+              <path d="m5.082 11.09 8.828 8.828" />
+            </svg>
+            Clear obstacles
+          </button>
+        </div>
+      </div>
+    </section>
+    <div id="key">
+      <div id="dial"><i></i><i></i></div>
+      <div><small>Current key</small><span>C Major</span></div>
+    </div>
+    <button id="play" disabled>
+      <svg viewBox="0 0 24 24">
+        <path d="M5 4Q5 1 8 3L21 11Q22 12 21 13L8 21Q5 23 5 20Z" /></svg
+      ><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z" /></svg
+      ><span>Play music</span>
+    </button>
+    <div id="hint">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M14 4.1 12 6" />
+        <path d="m5.1 8-2.9-.8" />
+        <path d="m6 12-1.9 2" />
+        <path d="M7.2 2.2 8 5.1" />
+        <path
+          d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"
+        />
+      </svg>
+      Click water to add a lily pad
+    </div>
+    <div id="message" role="status"></div>
+    <div id="verse"></div>
+    <dialog>
+      <form method="dialog">
+        <button aria-label="Close">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </form>
+      <img src="mark.svg" alt="" />
+      <h2>Emusence</h2>
+      <p>
+        Nature's sounds are beautiful, but they are quiet. Drowned out by the
+        noise of our modern world. What if we gave nature our instruments? And
+        invite it to conduct a symphony?
+      </p>
+      <p>
+        Each fish can play a note. Small groups sound like xylophones and
+        flutes. Larger schools bring in French horns and tubas. As the school
+        turns, the key shifts around the circle of fifths.
+      </p>
+      <p>
+        Place lily pads to split a school and steer predators. Watch the orbs
+        light up as notes play. Choose MIDI to send the four voices to your
+        first connected output.
+      </p>
+      <p>
+        <kbd>P</kbd> Play / pause &nbsp; <kbd>C</kbd> Regroup &nbsp;
+        <kbd>X</kbd> Stop notes
+      </p>
+      <a
+        href="https://github.com/ziruihao/emusence"
+        target="_blank"
+        rel="noopener"
+        >View project on GitHub ↗</a
+      >
+    </dialog>
+  </body>
 </html>

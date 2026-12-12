@@ -1,12 +1,12 @@
-import * as Tone from 'tone'
-import PianoMp3 from 'tonejs-instrument-piano-mp3';
-import XylophoneMp3 from 'tonejs-instrument-xylophone-mp3';
-import FluteMp3 from 'tonejs-instrument-flute-mp3';
-import FrenchHornMp3 from 'tonejs-instrument-french-horn-mp3';
-import TubaMp3 from 'tonejs-instrument-tuba-mp3';
-import impulse from './ir.wav';
+import * as Tone from "tone";
 
-import { UI } from '.';
+import XylophoneMp3 from "tonejs-instrument-xylophone-mp3";
+import FluteMp3 from "tonejs-instrument-flute-mp3";
+import FrenchHornMp3 from "tonejs-instrument-french-horn-mp3";
+import TubaMp3 from "tonejs-instrument-tuba-mp3";
+import impulse from "./ir.wav";
+
+import { UI } from ".";
 
 const CIRCLE_OF_FIFTHS = {
   0: "C",
@@ -54,9 +54,10 @@ const CHORDS = [
 export class MusicPlayer {
   constructor() {
     this.outputMIDI = undefined;
-    this.audioContext = undefined;
+
     this.browserInstrument = {};
     this.mode = "NONE";
+    this.fade = 1;
     this.reset();
   }
 
@@ -66,134 +67,87 @@ export class MusicPlayer {
   }
 
   async switchMode(mode) {
-    if (mode === "MIDI" ) {
-      if (this.outputMIDI !== undefined) {
-        this.mode = mode;
-      } else if (navigator.requestMIDIAccess) {
-        const midiAccess = await navigator.requestMIDIAccess();
-        const outputs = Array.from(midiAccess.outputs.values());
-        const output = outputs[0];
-  
-        if (output) {
-          this.outputMIDI = output;
-          this.mode = "MIDI";
-          return this.mode;
-        } else {
-          alert(
-            "No MIDI output devices found."
-          );
-        }
-      } else {
-        alert("Web MIDI API is not supported by your browser. Please try the latest version of Chrome.");
-      }
-    } else if (mode == "BROWSER") {
-      if (this.audioContext !== undefined) {
-        this.mode = "BROWSER";
-        return this.mode
-      } else {
-        const convolver = new Tone.Convolver(impulse).toDestination();
-        this.browserInstrument.piano = new PianoMp3({
-          onload: () => {
-            this.audioContext = new (window.AudioContext ||
-              window.webkitAudioContext)();
-            this.mode = "BROWSER";
-            UI.audioMode.selected(this.mode)
-          },
-          onerror: () => {
-            UI.audioMode.selected("NONE")
-            alert("Error loading Tone.js instrument. Please try the latest version of Chrome, or use a MIDI device.");
-          }
-        }).toDestination();
-        this.browserInstrument.tuba = new TubaMp3({
-          onload: () => {
-            this.audioContext = new (window.AudioContext ||
-              window.webkitAudioContext)();
-            this.mode = "BROWSER";
-            UI.audioMode.selected(this.mode)
-          },
-          onerror: () => {
-            UI.audioMode.selected("NONE")
-            alert("Error loading Tone.js instrument. Please try the latest version of Chrome, or use a MIDI device.");
-          }
-        }).toDestination();
-        this.browserInstrument.frenchHorn = new FrenchHornMp3({
-          onload: () => {
-            this.audioContext = new (window.AudioContext ||
-              window.webkitAudioContext)();
-            this.mode = "BROWSER";
-            UI.audioMode.selected(this.mode)
-          },
-          onerror: () => {
-            UI.audioMode.selected("NONE")
-            alert("Error loading Tone.js instrument. Please try the latest version of Chrome, or use a MIDI device.");
-          }
-        }).toDestination();
-        this.browserInstrument.flute = new FluteMp3({
-          onload: () => {
-            this.audioContext = new (window.AudioContext ||
-              window.webkitAudioContext)();
-            this.mode = "BROWSER";
-            UI.audioMode.selected(this.mode)
-          },
-          onerror: () => {
-            UI.audioMode.selected("NONE")
-            alert("Error loading Tone.js instrument. Please try the latest version of Chrome, or use a MIDI device.");
-          }
-        }).toDestination();
-        this.browserInstrument.xylophone = new XylophoneMp3({
-          onload: () => {
-            this.audioContext = new (window.AudioContext ||
-              window.webkitAudioContext)();
-            this.mode = "BROWSER";
-            UI.audioMode.selected(this.mode)
-          },
-          onerror: () => {
-            UI.audioMode.selected("NONE")
-            alert("Error loading Tone.js instrument. Please try the latest version of Chrome, or use a MIDI device.");
-          }
-        }).toDestination();
-        
-        Object.entries(this.browserInstrument).forEach(([k, instrument]) => {
-          console.log('Instrument', k, 'connected to reverb')
-          instrument.release = 1;
-          instrument.connect(convolver);
-        })
-        return this.mode
-      }
-    } else if (mode == "NONE") {
-      this.mode = mode;
-      return this.mode
+    if (mode === "MIDI") {
+      if (!navigator.requestMIDIAccess)
+        throw Error("Web MIDI is unavailable in this browser.");
+      const access = await navigator.requestMIDIAccess();
+      const output = access.outputs.values().next().value;
+      if (!output) throw Error("Connect a MIDI output and try again.");
+      this.outputMIDI = output;
     }
-    return this.mode
+    if (mode === "BROWSER") {
+      await Tone.start();
+      if (!this.convolver) {
+        this.convolver = new Tone.Convolver(impulse).toDestination();
+        this.browserInstrument = {
+          tuba: new TubaMp3(),
+          frenchHorn: new FrenchHornMp3(),
+          flute: new FluteMp3(),
+          xylophone: new XylophoneMp3(),
+        };
+        for (const instrument of Object.values(this.browserInstrument)) {
+          instrument.release = 1;
+          instrument.toDestination().connect(this.convolver);
+        }
+      }
+      await Tone.loaded();
+      if (Object.values(this.browserInstrument).some((i) => !i.loaded))
+        throw Error("Couldn't load the orchestra. Reload to try again.");
+    }
+    this.mode = mode;
   }
 
   async playNoteInBrowser(midiNote, duration, velocity, channel) {
-    const scaledVelocity = (velocity / 10000) * UI.volume.value();
+    const scaledVelocity = (velocity / 10000) * Number(UI.volume.value);
     switch (channel) {
       case 0:
-        this.browserInstrument.tuba.triggerAttackRelease(midiToNoteString(midiNote), duration / 1000, Tone.now(), scaledVelocity * 0.5);
-        break
+        this.browserInstrument.tuba.triggerAttackRelease(
+          midiToNoteString(midiNote),
+          duration / 1000,
+          Tone.now(),
+          scaledVelocity * 0.5
+        );
+        break;
       case 1:
-        this.browserInstrument.frenchHorn.triggerAttackRelease(midiToNoteString(midiNote), duration / 1000, Tone.now(), scaledVelocity);
-        break
+        this.browserInstrument.frenchHorn.triggerAttackRelease(
+          midiToNoteString(midiNote),
+          duration / 1000,
+          Tone.now(),
+          scaledVelocity
+        );
+        break;
       case 2:
-        this.browserInstrument.flute.triggerAttackRelease(midiToNoteString(midiNote), duration / 1000, Tone.now(), scaledVelocity);
-        break
+        this.browserInstrument.flute.triggerAttackRelease(
+          midiToNoteString(midiNote),
+          duration / 1000,
+          Tone.now(),
+          scaledVelocity
+        );
+        break;
       case 3:
-        this.browserInstrument.xylophone.triggerAttackRelease(midiToNoteString(midiNote), duration / 1000, Tone.now(), scaledVelocity * 0.7);
-        break
-      default:
-        // this.browserInstrument.piano.triggerAttackRelease(midiToNoteString(midiNote), duration / 1000, Tone.now(), velocity);
-        break
+        this.browserInstrument.xylophone.triggerAttackRelease(
+          midiToNoteString(midiNote),
+          duration / 1000,
+          Tone.now(),
+          scaledVelocity * 0.7
+        );
+        break;
     }
   }
 
   async play(note, duration, velocity = 100, channel = 0) {
-    console.log('%cmusic.js line:190 this.mode', 'color: #007acc;', this.mode);
     if (this.mode === "BROWSER") {
-      await this.playNoteInBrowser(note, duration, velocity, channel);
+      await this.playNoteInBrowser(
+        note,
+        duration,
+        velocity * this.fade,
+        channel
+      );
     } else if (this.mode === "MIDI") {
-      const scaledVelocity = velocity * 2 * (UI.volume.value() / 100);
+      const scaledVelocity = Math.min(
+        127,
+        Math.round((velocity * this.fade * 2 * Number(UI.volume.value)) / 100)
+      );
       this.outputMIDI.send([0x90 | channel, note, scaledVelocity]);
       setTimeout(
         () => this.outputMIDI.send([0x80 | channel, note, 0x00]),
@@ -203,13 +157,12 @@ export class MusicPlayer {
     }
   }
 
-  async stopAll() {
+  stopAll() {
     if (this.mode === "BROWSER") {
-      return;
-    } else {
-      for (let i = 0; i < 16; i++) {
-        this.outputMIDI.send([0xb0 | i, 0x7b, 0x00]);
-      }
+      for (const instrument of Object.values(this.browserInstrument))
+        instrument.releaseAll();
+    } else if (this.mode === "MIDI") {
+      for (let i = 0; i < 16; i++) this.outputMIDI.send([0xb0 | i, 0x7b, 0]);
     }
   }
 
@@ -217,28 +170,18 @@ export class MusicPlayer {
     const headingDelta = currentAvgHeading - this.prevAvgHeading;
     const headingDeltaAbs = Math.abs(headingDelta);
     const keyChange =
-      Math.floor(headingDeltaAbs / 30) * (headingDelta / headingDeltaAbs);
+      Math.floor(headingDeltaAbs / 30) * Math.sign(headingDelta);
     this.currentKey =
       CIRCLE_OF_FIFTHS[
-      (((SCALES[this.currentKey ?? 'C'].circleOfFifthsIndex + keyChange) % 12) +
-        12) %
-      12
+        (((SCALES[this.currentKey ?? "C"].circleOfFifthsIndex + keyChange) %
+          12) +
+          12) %
+          12
       ];
     this.prevAvgHeading = currentAvgHeading;
   }
 
   getCurrentCirclePos() {
-    if (!(this.currentKey in SCALES)) {
-      console.log(
-        "%c ",
-        "font-size: 1px; padding: 240px 123.5px; background-size: 247px 480px; background: no-repeat url(https://i2.wp.com/i.giphy.com/media/11ZSwQNWba4YF2/giphy-downsized.gif?w=770&amp;ssl=1);"
-      );
-      console.log(
-        "%cmusic.js line:118 this.currentKey",
-        "color: #007acc;",
-        this.currentKey
-      );
-    }
     return SCALES[this.currentKey].circleOfFifthsIndex * 30;
   }
 
@@ -247,9 +190,8 @@ export class MusicPlayer {
     if (dissonant) {
       key =
         CIRCLE_OF_FIFTHS[
-        (((SCALES[this.currentKey].circleOfFifthsIndex + 6) % 12) + 12) % 12
+          (((SCALES[this.currentKey].circleOfFifthsIndex + 6) % 12) + 12) % 12
         ];
-      console.log("%cmusic.js line:147 dissonant key", "color: #26bfa5;", key);
     }
     const baseNote = 60 + SCALES[key].chromaticIndex + octave * 12;
     const scale = generateMajorKeyNotes(baseNote, minor, 2);
@@ -267,7 +209,20 @@ export class MusicPlayer {
 
 // Assisted by ChatGPT
 function midiToNoteString(midiNote) {
-  const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const noteNames = [
+    "C",
+    "C#",
+    "D",
+    "D#",
+    "E",
+    "F",
+    "F#",
+    "G",
+    "G#",
+    "A",
+    "A#",
+    "B",
+  ];
   const octave = Math.floor(midiNote / 12) - 1;
   const noteIndex = midiNote % 12;
   const noteName = noteNames[noteIndex];
