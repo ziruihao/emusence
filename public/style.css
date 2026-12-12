@@ -526,25 +526,31 @@ a {
 }
 .guided.opening main canvas {
   mask-image: radial-gradient(
-    ellipse 46% 30% at center,
+    ellipse 420px 210px at calc(var(--verse-left) + 210px) calc(100vh / 3 + 95px),
     #0002 0%,
     #0003 55%,
     black 100%
   );
 }
+/* The 2023 sketch starts each line at x = width / 2. Shift left
+   only when the longest line would run off the right edge. */
+.guided {
+  --verse-left: clamp(5vw, 100vw - 460px, 50vw);
+}
 .guided #verse:not(:empty) {
-  top: 50%;
+  left: var(--verse-left);
+  top: calc(100% / 3 + 14px);
   bottom: auto;
-  width: min(91vw, 32em);
-  height: 9.2em;
+  width: calc(100vw - var(--verse-left) - 16px);
   padding: 0;
-  transform: translate(-50%, -50%);
-  font: 400 clamp(15px, 1.65vw, 26px) / 2.3 Typewriter, monospace;
+  transform: none;
+  text-align: left;
+  font: 400 18px/40px Typewriter, monospace;
   color: #fffdf1;
   text-shadow: 0 1px 6px #114458;
   background: none;
   transition: opacity 2.8s;
-  text-wrap: balance;
+  text-wrap: wrap;
 }
 .guided #verse div {
   animation: surface 1s both;
@@ -615,7 +621,7 @@ a {
 }
 @media (max-width: 620px) {
   .guided #verse:not(:empty) {
-    height: 12em;
+    font-size: 15px;
     line-height: 1.5;
   }
   .guided #verse div {
@@ -647,7 +653,7 @@ a {
   .guided #verse:not(:empty) {
     font-size: 14px;
     line-height: 1.65;
-    height: 7em;
+    top: 24%;
   }
   .guided #verse div {
     margin-bottom: 0;
