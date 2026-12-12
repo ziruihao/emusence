@@ -52,18 +52,35 @@ const CHORDS = [
 ];
 
 export class MusicPlayer {
-  constructor() {
+  constructor({ guided = false } = {}) {
     this.outputMIDI = undefined;
 
     this.browserInstrument = {};
     this.mode = "NONE";
-    this.fade = 1;
+    this.fade = guided ? 0 : 1;
+    this.guided = guided;
+    this.rampProgress = 0;
     this.reset();
   }
 
   reset() {
     this.currentKey = "C";
     this.prevAvgHeading = 0;
+  }
+
+  advanceCrescendo(elapsed, duration, step) {
+    if (this.fade === 1 || this.mode === "NONE") return;
+    // Join the poem at silence even when autoplay or sample loading delays
+    // the first note. Allow at least three seconds for a late entrance.
+    if (this.rampProgress === 0)
+      this.rampDuration = Math.max(3000, duration - elapsed);
+    this.rampProgress = Math.min(
+      1,
+      this.rampProgress + step / this.rampDuration
+    );
+    const t = this.rampProgress;
+    this.fade = t * t * (3 - 2 * t);
+    this.master?.gain.linearRampTo(this.fade, 0.05);
   }
 
   async switchMode(mode) {
@@ -78,7 +95,10 @@ export class MusicPlayer {
     if (mode === "BROWSER") {
       await Tone.start();
       if (!this.convolver) {
-        this.convolver = new Tone.Convolver(impulse).toDestination();
+        // Route both the dry samples and their reverb through the same fade.
+        if (this.guided) this.master = new Tone.Gain(this.fade).toDestination();
+        const output = this.master ?? Tone.getDestination();
+        this.convolver = new Tone.Convolver(impulse).connect(output);
         this.browserInstrument = {
           tuba: new TubaMp3(),
           frenchHorn: new FrenchHornMp3(),
@@ -87,7 +107,8 @@ export class MusicPlayer {
         };
         for (const instrument of Object.values(this.browserInstrument)) {
           instrument.release = 1;
-          instrument.toDestination().connect(this.convolver);
+          instrument.connect(output);
+          instrument.connect(this.convolver);
         }
       }
       await Tone.loaded();
@@ -140,7 +161,7 @@ export class MusicPlayer {
       await this.playNoteInBrowser(
         note,
         duration,
-        velocity * this.fade,
+        this.guided ? velocity : velocity * this.fade,
         channel
       );
     } else if (this.mode === "MIDI") {

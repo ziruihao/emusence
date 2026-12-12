@@ -507,6 +507,7 @@ a {
   font-display: swap;
 }
 .guided body {
+  isolation: isolate;
   background: radial-gradient(ellipse at 20% 0%, #36899b, #236f8b 57%, #17556d);
   min-height: 100dvh;
 }

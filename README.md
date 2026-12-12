@@ -24,7 +24,7 @@ Click or tap the water to place a lily pad and direct predators toward it. The r
 
 | URL | Opening |
 | --- | --- |
-| [2026 guided](http://localhost:4817/?version=2026-guided) | The blue pond and poem start automatically. If autoplay is blocked, select **Enable sound**. The controls appear after the poem. |
+| [2026 guided](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or select **Enable sound** to start the crescendo. The controls appear after the poem. |
 | [2026 zero-shot](http://localhost:4817/?version=2026-0-shot) | The default illustrated pond waits for **Play music**. |
 | [2023](http://localhost:4817/?version=2023) | The original sketch from commit `e392766` starts on click. |
 

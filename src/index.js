@@ -17,9 +17,9 @@ export const options = { showClusters: false, showOrbs: true };
 export const flock = [];
 export let clusters = [];
 const obstacles = [];
-const player = new MusicPlayer();
+const player = new MusicPlayer({ guided });
 let running = guided,
-  mode = guided ? "NONE" : "BROWSER",
+  mode = "BROWSER",
   loading = false;
 let timeout;
 function notice(text) {
@@ -30,7 +30,7 @@ function notice(text) {
 
 function updatePlayback() {
   $("verse").hidden = !running && !guided;
-  $("listen").hidden = !guided || mode !== "NONE" || !running || loading;
+  $("listen").hidden = !awaitingAudio();
   document.documentElement.classList.toggle("paused", !running && guided);
   $("play").disabled = loading;
   $("play").classList.toggle("running", running);
@@ -65,34 +65,31 @@ async function play(nextMode) {
     updatePlayback();
   }
 }
-// A blocked AudioContext can stay suspended indefinitely. Never wait for it
-// before starting the pond or advancing the verse.
+function awaitingAudio() {
+  return (
+    guided &&
+    running &&
+    !loading &&
+    mode === "BROWSER" &&
+    player.mode !== "BROWSER"
+  );
+}
+
+// A blocked resume() may stay pending until the first user gesture.
+// Keep the poem running and respect any subsequent choice of Off or MIDI.
 function startGuidedAudio(canvas) {
-  let pending = true;
   const enable = () => {
-    if (running && !loading && mode === "NONE") play("BROWSER");
+    if (awaitingAudio()) play("BROWSER");
   };
   $("listen").prepend(
     document.querySelector('label[for="volume"] svg').cloneNode(true)
   );
   $("listen").onclick = enable;
-  const cancel = () => {
-    pending = false;
-  };
-  document.addEventListener("click", cancel, { capture: true, once: true });
-  document.addEventListener("keydown", cancel, { once: true });
-  startAudio()
-    .then(() => {
-      if (pending) enable();
-    })
-    .catch(() => {}); // The explicit sound button remains available.
-  canvas.addEventListener(
-    "click",
-    () => {
-      if (document.documentElement.classList.contains("opening")) enable();
-    },
-    { once: true }
-  );
+  canvas.addEventListener("click", enable);
+  startAudio().then(enable, () => {
+    // Browsers that reject autoplay can still resume on a tap.
+    updatePlayback();
+  });
 }
 function toggle() {
   if (loading) return;
@@ -326,14 +323,18 @@ new p5((p) => {
   const verse = document
     .querySelector("dialog p")
     .innerText.match(/[^.?]+[.?]/g);
+  const lineMs = 3000;
+  const crescendoMs = verse.length * lineMs;
   let elapsed = 0;
   let line = -1;
   function introduction() {
-    const duration = guided ? 15000 : 12000;
+    const duration = crescendoMs + (guided ? lineMs : 0);
+    const step = Math.min(p.deltaTime, 150);
+    if (guided) player.advanceCrescendo(elapsed, crescendoMs, step);
     if (elapsed >= duration) return;
-    elapsed += Math.min(p.deltaTime, 150);
-    player.fade = Math.min(1, elapsed / 12000);
-    const next = Math.floor(elapsed / 3000);
+    elapsed = Math.min(duration, elapsed + step);
+    if (!guided) player.fade = elapsed / crescendoMs;
+    const next = Math.floor(elapsed / lineMs);
     if (next !== line) {
       line = next;
       if (!guided) {
