@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Emusence — A generative orchestra</title>
     <link rel="icon" href="mark.svg" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="bundle.js"></script>
+    <script>
+      const original = new URLSearchParams(location.search).get("version") === "2023";
+      const stylesheet = document.createElement("link");
+      stylesheet.rel = "stylesheet";
+      stylesheet.href = original ? "2023.css" : "style.css";
+      document.head.append(stylesheet);
+    </script>
   </head>
-  <body>
+  <body hidden>
     <header>
       <img src="mark.svg" alt="" />
       <h1>Emusence</h1>
@@ -201,5 +206,16 @@
         >View project on GitHub ↗</a
       >
     </dialog>
+    <script>
+      // The original p5 sketch creates its entire interface in an empty body.
+      if (original) {
+        document.title = "Emusence";
+        document.body.replaceChildren();
+      }
+      document.body.hidden = false;
+      const sketch = document.createElement("script");
+      sketch.src = original ? "2023.js" : "bundle.js";
+      document.head.append(sketch);
+    </script>
   </body>
 </html>

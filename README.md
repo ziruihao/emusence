@@ -20,6 +20,8 @@ Open [localhost on port 4817](http://localhost:4817). Select **Play music** to s
 
 Click or tap the water to place a lily pad and direct predators toward it. The red needle tracks the school's heading and the dark needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
 
+Append `?version=2023` to the site URL to play the [original version locally](http://localhost:4817/?version=2023). This sketch comes from commit `e392766` and shares the unchanged clustering library, audio assets, and typeface with the main build. Omit the parameter to return to the redesigned pond.
+
 ## Cloudflare Pages
 
 Connect `ziruihao/emusence` with production branch `main`. Use the repository root, no framework preset, build command `npm run build`, and output directory `dist`. Enable automatic production builds and preview deployments for pull requests. Pages serves the static files directly. The Python server is only for local development.
