@@ -136,7 +136,7 @@ export function randomSource(seed) {
     return seed / 4294967296;
   };
 }
-function rings(ctx, x, y, r) {
+function rings(ctx, x, y, r, blue) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(1, 0.84);
@@ -144,7 +144,7 @@ function rings(ctx, x, y, r) {
     ctx.beginPath();
     ctx.arc(0, 0, r * k, i * 1.3, i * 1.3 + (i % 2 ? 4.2 : 6.25));
     ctx.lineWidth = i === 0 ? 1.3 : 0.85;
-    ctx.strokeStyle = "#70867342";
+    ctx.strokeStyle = blue ? "#c4f3ec36" : "#70867342";
     ctx.stroke();
   }
   ctx.restore();
@@ -221,7 +221,7 @@ function lotus(ctx, x, y, size) {
   dot(ctx, 0, 0, 8, "#ffcf52");
   ctx.restore();
 }
-export function paintPond(p, obstacles) {
+export function paintPond(p, obstacles, blue = false) {
   const ctx = document.getElementById("pond").getContext("2d");
   const { width: w, height: h } = p;
   const density = p.pixelDensity();
@@ -231,20 +231,22 @@ export function paintPond(p, obstacles) {
   ctx.canvas.style.height = h + "px";
   ctx.scale(density, density);
   const rand = randomSource(342);
-  for (let i = 0; i < 95; i++) {
-    const x = rand() * w,
-      y = rand() * h,
-      r = rand() * 260 + 25;
-    const wash = ctx.createRadialGradient(x, y, 0, x, y, r);
-    wash.addColorStop(0, i % 2 ? "#b1c7b32b" : "#ffffff85");
-    wash.addColorStop(1, i % 2 ? "#b1c7b300" : "#ffffff00");
-    dot(ctx, x, y, r, wash);
+  if (!blue) {
+    for (let i = 0; i < 95; i++) {
+      const x = rand() * w,
+        y = rand() * h,
+        r = rand() * 260 + 25;
+      const wash = ctx.createRadialGradient(x, y, 0, x, y, r);
+      wash.addColorStop(0, i % 2 ? "#b1c7b32b" : "#ffffff85");
+      wash.addColorStop(1, i % 2 ? "#b1c7b300" : "#ffffff00");
+      dot(ctx, x, y, r, wash);
+    }
+    for (let i = 0; i < (w * h) / 1400; i++)
+      dot(ctx, rand() * w, rand() * h, rand() ** 4 * 1.9 + 0.3, "#8566334d");
+    rings(ctx, w * 0.54, h * 0.53, 52);
+    rings(ctx, w * 0.92, h * 0.87, 83);
+    rings(ctx, w * 0.27, h * 0.09, 45);
   }
-  for (let i = 0; i < (w * h) / 1400; i++)
-    dot(ctx, rand() * w, rand() * h, rand() ** 4 * 1.9 + 0.3, "#8566334d");
-  rings(ctx, w * 0.54, h * 0.53, 52);
-  rings(ctx, w * 0.92, h * 0.87, 83);
-  rings(ctx, w * 0.27, h * 0.09, 45);
   const leaves = document.getElementById("leaves").getContext("2d");
   leaves.canvas.width = w * density;
   leaves.canvas.height = h * density;
@@ -252,7 +254,7 @@ export function paintPond(p, obstacles) {
   leaves.canvas.style.height = h + "px";
   leaves.scale(density, density);
   for (const { x, y, seed, r } of obstacles) {
-    rings(ctx, x, y, r * 1.26);
+    rings(ctx, x, y, r * 1.26, blue);
     leaf(leaves, x, y, r, seed, false, rand);
     if (seed < 4) {
       leaf(leaves, x + r * 0.98, y - r * 0.63, r * 0.63, seed + 3, true, rand);

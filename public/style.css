@@ -499,3 +499,169 @@ a {
   z-index: 2;
   pointer-events: none;
 }
+
+/* Guided pond */
+@font-face {
+  font-family: Typewriter;
+  src: url("font.ttf") format("truetype");
+  font-display: swap;
+}
+.guided body {
+  background: radial-gradient(ellipse at 20% 0%, #36899b, #236f8b 57%, #17556d);
+  min-height: 100dvh;
+}
+.guided header,
+.guided #hint {
+  display: none;
+}
+.guided :is(nav, #panel, #play, #key) {
+  transition: opacity 1s;
+}
+.guided.opening:not(.paused) :is(nav, #panel, #play, #key) {
+  opacity: 0;
+  visibility: hidden;
+}
+.guided.opening canvas {
+  cursor: default;
+}
+.guided.opening main canvas {
+  mask-image: radial-gradient(
+    ellipse 46% 30% at center,
+    #0002 0%,
+    #0003 55%,
+    black 100%
+  );
+}
+.guided #verse:not(:empty) {
+  top: 50%;
+  bottom: auto;
+  width: min(91vw, 32em);
+  height: 9.2em;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  font: 400 clamp(15px, 1.65vw, 26px) / 2.3 Typewriter, monospace;
+  color: #fffdf1;
+  text-shadow: 0 1px 6px #114458;
+  background: none;
+  transition: opacity 2.8s;
+  text-wrap: balance;
+}
+.guided #verse div {
+  animation: surface 1s both;
+  transition: opacity 2s;
+}
+.guided #verse div:has(+ div) {
+  opacity: 0.75;
+}
+.guided #verse div:has(+ div + div) {
+  opacity: 0.55;
+}
+.guided #verse div:has(+ div + div + div) {
+  opacity: 0.4;
+}
+.guided #verse.ending {
+  opacity: 0;
+}
+@keyframes surface {
+  from {
+    opacity: 0;
+  }
+}
+.guided #listen {
+  position: fixed;
+  left: 50%;
+  bottom: var(--edge);
+  transform: translateX(-50%);
+  color: #fffdf1;
+  padding: 12px 16px;
+  text-shadow: 0 1px 4px #16445a;
+}
+.guided #listen:hover {
+  background: #17455d55;
+}
+.guided #panel {
+  top: calc(var(--edge) * 0.85);
+  z-index: 2;
+}
+.guided #panel:has([aria-expanded="false"]) {
+  width: auto;
+}
+.guided #fold {
+  font-size: 14px;
+  padding: 12px 16px;
+}
+.guided #key {
+  color: #fffdf1;
+  text-shadow: 0 1px 5px #114458;
+}
+.guided #play {
+  left: auto;
+  right: var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
+  transform: none;
+  height: 44px;
+  width: 44px;
+  padding: 0;
+}
+.guided #play span {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.guided #play:hover {
+  background: white;
+}
+@media (max-width: 620px) {
+  .guided #verse:not(:empty) {
+    height: 12em;
+    line-height: 1.5;
+  }
+  .guided #verse div {
+    margin-bottom: 0.9em;
+  }
+  .guided.opening main canvas {
+    mask-image: radial-gradient(
+      ellipse 85% 31% at center,
+      #0001 40%,
+      black 100%
+    );
+  }
+  .guided #key small,
+  .guided #dial {
+    display: none;
+  }
+  .guided #key {
+    bottom: calc(var(--edge) + 10px);
+  }
+  .guided #key span {
+    font-size: 15px;
+  }
+  .guided #listen {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 480px) {
+  .guided #verse:not(:empty) {
+    font-size: 14px;
+    line-height: 1.65;
+    height: 7em;
+  }
+  .guided #verse div {
+    margin-bottom: 0;
+  }
+  .guided #listen {
+    bottom: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guided #verse div {
+    animation: none;
+    transition: none;
+  }
+  .guided #verse.ending {
+    transition: none;
+  }
+}

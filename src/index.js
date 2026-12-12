@@ -3,8 +3,10 @@ import Predator from "./predator";
 import { MusicPlayer } from "./music";
 import jDBSCAN from "./jDBScan";
 import p5 from "p5";
+import { start as startAudio } from "tone";
 import { paintPond, randomSource } from "./pond";
 
+const guided = document.documentElement.classList.contains("guided");
 const $ = (id) => document.getElementById(id);
 export const UI = {
   volume: $("volume"),
@@ -16,8 +18,8 @@ export const flock = [];
 export let clusters = [];
 const obstacles = [];
 const player = new MusicPlayer();
-let running = false,
-  mode = "BROWSER",
+let running = guided,
+  mode = guided ? "NONE" : "BROWSER",
   loading = false;
 let timeout;
 function notice(text) {
@@ -27,7 +29,9 @@ function notice(text) {
 }
 
 function updatePlayback() {
-  $("verse").hidden = !running;
+  $("verse").hidden = !running && !guided;
+  $("listen").hidden = !guided || mode !== "NONE" || !running || loading;
+  document.documentElement.classList.toggle("paused", !running && guided);
   $("play").disabled = loading;
   $("play").classList.toggle("running", running);
   $("play").querySelector("span").textContent = loading
@@ -47,7 +51,7 @@ async function play(nextMode) {
   loading = true;
   player.stopAll();
   const previous = running;
-  running = false;
+  if (!guided) running = false;
   updatePlayback();
   try {
     await player.switchMode(nextMode);
@@ -61,7 +65,37 @@ async function play(nextMode) {
     updatePlayback();
   }
 }
+// A blocked AudioContext can stay suspended indefinitely. Never wait for it
+// before starting the pond or advancing the verse.
+function startGuidedAudio(canvas) {
+  let pending = true;
+  const enable = () => {
+    if (running && !loading && mode === "NONE") play("BROWSER");
+  };
+  $("listen").prepend(
+    document.querySelector('label[for="volume"] svg').cloneNode(true)
+  );
+  $("listen").onclick = enable;
+  const cancel = () => {
+    pending = false;
+  };
+  document.addEventListener("click", cancel, { capture: true, once: true });
+  document.addEventListener("keydown", cancel, { once: true });
+  startAudio()
+    .then(() => {
+      if (pending) enable();
+    })
+    .catch(() => {}); // The explicit sound button remains available.
+  canvas.addEventListener(
+    "click",
+    () => {
+      if (document.documentElement.classList.contains("opening")) enable();
+    },
+    { once: true }
+  );
+}
 function toggle() {
+  if (loading) return;
   if (running) {
     running = false;
     player.stopAll();
@@ -110,8 +144,8 @@ function wireControls() {
     $("controls").hidden = closed;
   };
   const compact = matchMedia("(max-width:820px),(max-height:670px)");
-  fold(compact.matches);
-  compact.onchange = (e) => fold(e.matches);
+  fold(guided || compact.matches);
+  compact.onchange = (e) => fold(guided || e.matches);
   $("fold").onclick = () => fold(!$("controls").hidden);
   const dialog = document.querySelector("dialog");
   $("info").onclick = () => dialog.showModal();
@@ -194,7 +228,7 @@ new p5((p) => {
     recluster();
   }
   function repaint() {
-    paintPond(p, obstacles);
+    paintPond(p, obstacles, guided);
     $("clear").disabled = !obstacles.length;
   }
   function predators() {
@@ -214,11 +248,19 @@ new p5((p) => {
     const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
     canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
     wireControls();
-    for (const [x, y, seed] of [
-      [0.38, 0.28, 2.4],
-      [0.83, 0.64, 1.1],
-      [0.36, 0.78, 3.6],
-    ]) {
+    if (guided) startGuidedAudio(canvas);
+    const pads = guided
+      ? [
+          [0.15, 0.19, 2.4],
+          [0.83, 0.73, 1.1],
+          [0.22, 0.87, 3.6],
+        ]
+      : [
+          [0.38, 0.28, 2.4],
+          [0.83, 0.64, 1.1],
+          [0.36, 0.78, 3.6],
+        ];
+    for (const [x, y, seed] of pads) {
       obstacles.push({
         x: p.width * x,
         y: p.height * y,
@@ -227,7 +269,10 @@ new p5((p) => {
       });
     }
     repaint();
-    syncPopulation();
+    if (guided) {
+      for (let i = 0; i < 12; i++) addFish();
+      recluster();
+    } else syncPopulation();
     UI.population.oninput = syncPopulation;
     $("plus").onclick = () => {
       flock.push(
@@ -284,13 +329,25 @@ new p5((p) => {
   let elapsed = 0;
   let line = -1;
   function introduction() {
-    if (elapsed >= 12000) return;
+    const duration = guided ? 15000 : 12000;
+    if (elapsed >= duration) return;
     elapsed += Math.min(p.deltaTime, 150);
     player.fade = Math.min(1, elapsed / 12000);
     const next = Math.floor(elapsed / 3000);
     if (next !== line) {
       line = next;
-      $("verse").textContent = verse[line]?.trim() || "";
+      if (!guided) {
+        $("verse").textContent = verse[line]?.trim() || "";
+      } else if (verse[line]) {
+        const row = document.createElement("div");
+        row.textContent = verse[line].trim();
+        $("verse").append(row);
+      } else if (elapsed >= duration) {
+        document.documentElement.classList.remove("opening");
+        $("verse").replaceChildren();
+      } else {
+        $("verse").classList.add("ending");
+      }
     }
   }
   p.draw = () => {
@@ -299,6 +356,8 @@ new p5((p) => {
     if (running) {
       tick++;
       introduction();
+      if (guided && tick % 10 === 0 && fishCount < UI.population.value)
+        addFish();
     }
     for (const b of flock) {
       if (running) {
@@ -320,7 +379,7 @@ new p5((p) => {
       document.querySelector("#key span").textContent =
         player.currentKey + " Major";
     }
-    if (hover) {
+    if (hover && !document.documentElement.classList.contains("opening")) {
       p.noFill();
       p.stroke(78, 98, 67, 90);
       p.strokeWeight(1);

@@ -6,7 +6,11 @@
     <title>Emusence — A generative orchestra</title>
     <link rel="icon" href="mark.svg" />
     <script>
-      const original = new URLSearchParams(location.search).get("version") === "2023";
+      const version = new URLSearchParams(location.search).get("version");
+      const original = version === "2023";
+      if (version === "2026-guided") {
+        document.documentElement.classList.add("guided", "opening");
+      }
       const stylesheet = document.createElement("link");
       stylesheet.rel = "stylesheet";
       stylesheet.href = original ? "2023.css" : "style.css";
@@ -169,6 +173,7 @@
     </div>
     <div id="message" role="status"></div>
     <div id="verse"></div>
+    <button id="listen" hidden>Enable sound</button>
     <dialog>
       <form method="dialog">
         <button aria-label="Close">
