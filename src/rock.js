@@ -30,7 +30,7 @@ function carve(seed) {
   const angle = random() * Math.PI,
     c = Math.cos(angle),
     s = Math.sin(angle);
-  // Rounded cobbles, tapered slate, blocky granite and banded schist.
+  // Rounded cobbles, tapered slate, blocky granite and veined schist.
   const kind = Math.floor(seed * 4) % 4;
   const aspect = [0.88, 0.56, 0.77, 0.66][kind] + 0.11 * random();
   const taper = [0.06, 0.31, 0.12, -0.19][kind];
@@ -38,7 +38,7 @@ function carve(seed) {
   const warmth = [6, -9, 13, -3][kind] + random() * 10 - 5;
   const tone = [4, -14, -5, -10][kind] + random() * 14 - 7;
   const grainScale = [0.48, 0.23, 1, 0.54][kind];
-  const phase = random() * 6;
+  const offset = random() * 12;
   const heights = new Float32Array(size * size);
   const radius = size * 0.425;
   for (let j = 0; j < size; j++)
@@ -71,14 +71,14 @@ function carve(seed) {
       const u = (i - size / 2) * c + (j - size / 2) * s;
       const v = (j - size / 2) * c - (i - size / 2) * s;
       const mottling = noise(u * 0.028, v * 0.028);
-      const strata =
-        v * 0.13 +
-        u * 0.033 +
-        phase +
-        mottling * 1.4 +
-        noise(i * 0.12, j * 0.12) * 0.28;
-      const seam = kind === 3 ? Math.sin(strata) : (strata - 3) * 0.42;
-      const quartz = clamp(1 - Math.abs(seam) * 6);
+      // Trace broken mineral seams through warped, uneven layers.
+      const warp = noise(u * 0.015 + offset, v * 0.021) * 28 + mottling * 9;
+      const strata = noise(u * 0.012 + offset, (v + warp) * 0.055);
+      const seam = strata + 0.09 * noise(i * 0.13, j * 0.13);
+      const patches = smooth(
+        clamp(0.4 + 2 * noise(u * 0.035, v * 0.018 + offset))
+      );
+      const quartz = patches * clamp(1 - Math.abs(seam) * 17);
       const fleck = random();
       const texture =
         26 * mottling +
@@ -86,7 +86,7 @@ function carve(seed) {
           (30 * noise(i * 0.19, j * 0.19) +
             18 * (fleck - 0.5) +
             (fleck > 0.98 ? 38 : 0)) +
-        (kind === 1 ? 9 * Math.sin(strata * 2) : quartz * 32);
+        (kind === 1 ? 19 * strata : quartz * (kind === 3 ? 30 : 12));
       const value =
         (61 + tone + 79 * light + texture + 18 * h) * (1 - 0.23 * wet) +
         wet * light ** 8 * 32;
