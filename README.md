@@ -58,6 +58,10 @@ The following write-up and images document the original performance and interfac
 
 We rarely hear nature in the techno-static of our digital society. Regretfully, nature is soft-spoken, never the flashiest nor the loudest. Pop jams and EDM raves beg for our attention while nature expresses itself in stoic whispers. The way birds flock or fish swarm together is one of nature's quiet delights. What happens if we give these whispers instruments? One bird a violin, another a flute. A small fish a piccolo, a big fish an oboe. As the entire flock dances in the sky, pushing and pulling, separating and conjoining, orbiting each other, circling over and under, endlessly shapeshifting. A self-organizing orchestra emerges from this mesmerizing complexity, nature its conductor.
 
+![The four-line opening poem fades in among orange fish and green lily pads in a blue pond](docs/2023-opening.png)
+
+*The opening of Emusence, recreated with the 2023 renderer.*
+
 ## 2 Technical overview
 
 ### 2.1 Flocking simulation
