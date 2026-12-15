@@ -251,7 +251,16 @@ function wireControls() {
 }
 
 const view = new URLSearchParams(location.search).get("version")?.toLowerCase();
-if (view === "2d") $("hour").value = 12 * 60;
+const rocks = view === "2d";
+function rockRadius(width, seed) {
+  return Math.min(78, width * 0.094) * (0.89 + 0.11 * Math.sin(seed * 4));
+}
+if (rocks) {
+  $("hour").value = 12 * 60;
+  $("clear-label").textContent = "Clear rocks";
+  $("obstacle-name").textContent = "rocks";
+  $("hint-object").textContent = "Click water to add a rock";
+}
 if (view === "3d") {
   import("./scene").then(
     ({ makeScene }) => new p5((p) => sketch(p, makeScene)),
@@ -336,7 +345,10 @@ function sketch(p, makeScene) {
     leaves.id = "leaves";
     document.body.append(leaves);
     const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
-    canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
+    canvas.setAttribute(
+      "aria-label",
+      "Koi pond. Click to place a " + (rocks ? "rock" : "lily pad") + "."
+    );
     if (guided) {
       const surface = $("surface");
       if (makeScene && surface.getContext("webgl2", { antialias: true })) {
@@ -349,7 +361,7 @@ function sketch(p, makeScene) {
         p.pondFrame = overhead
           ? () => ({ scale: 1, shear: 0, depth: 1 })
           : (x, y) => pondFrame(x, y, p.width, p.height);
-        water = makeWater(surface, canvas, leaves, overhead);
+        water = makeWater(surface, canvas, leaves, overhead, rocks);
       }
       UI.population.value = Math.min(
         84,
@@ -372,7 +384,8 @@ function sketch(p, makeScene) {
     for (const [x, y, seed] of pads) {
       obstacles.push({
         ...world(p.width * x, p.height * y),
-        r: Math.min(54, p.width * 0.061),
+        rock: rocks,
+        r: rocks ? rockRadius(p.width, seed) : Math.min(54, p.width * 0.061),
         seed,
       });
     }
@@ -456,11 +469,23 @@ function sketch(p, makeScene) {
       if (dragged) return;
       const { x, y } = world(e.clientX, e.clientY);
       for (const b of flock) if (b instanceof Predator) b.setWaypoint(x, y);
+      const seed = 4 + rand() * 6.28;
+      const r = rocks
+        ? rockRadius(p.width, seed)
+        : Math.min(52, p.width * 0.065);
+      if (rocks) {
+        // Displace water around the exposed perimeter of the stone.
+        for (let i = 0; i < 20; i++) {
+          const a = (i * Math.PI) / 10;
+          water.drop(x + r * Math.cos(a), y + r * Math.sin(a), 0.94);
+        }
+      }
       obstacles.push({
         x,
         y,
-        r: Math.min(52, p.width * 0.065),
-        seed: 4 + rand() * 6.28,
+        rock: rocks,
+        r,
+        seed,
       });
       repaint();
     };
@@ -472,7 +497,10 @@ function sketch(p, makeScene) {
       obj.x *= sx;
       obj.y *= sy;
     }
-    for (const o of obstacles) o.r = Math.min(54, p.windowWidth * 0.061);
+    for (const o of obstacles)
+      o.r = rocks
+        ? rockRadius(p.windowWidth, o.seed)
+        : Math.min(54, p.windowWidth * 0.061);
     water?.resize();
     p.resizeCanvas(p.windowWidth, p.windowHeight);
     repaint();

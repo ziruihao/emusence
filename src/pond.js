@@ -1,3 +1,4 @@
+import { drawRock } from "./rock";
 import { toPlane } from "./plane.mjs";
 
 // Draw in local coordinates, with the nose pointing along the positive x axis.
@@ -306,7 +307,12 @@ export function paintPond(p, obstacles, blue = false) {
   leaves.canvas.style.width = w + "px";
   leaves.canvas.style.height = h + "px";
   leaves.scale(density, density);
-  for (const { x, y, seed, r } of obstacles) {
+  for (const obstacle of obstacles) {
+    if (obstacle.rock) {
+      drawRock(leaves, obstacle);
+      continue;
+    }
+    const { x, y, seed, r } = obstacle;
     leaves.save();
     leaves.translate(x, y);
     if (blue) {

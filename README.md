@@ -27,7 +27,7 @@ Click or tap the water to place a lily pad and direct predators toward it. On th
 | URL | Opening |
 | --- | --- |
 | [2026 guided (default)](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or press a key to start the crescendo. Playback and orchestra controls appear after the poem. |
-| [Overhead 2D](http://localhost:4817/?version=2d) | The guided pond opens at noon, viewed straight down, with uniform fish, pad and gravel scale. |
+| [Overhead 2D](http://localhost:4817/?version=2d) | The overhead pond opens at noon. Tap to place large river stones and drag to stir the water. |
 | [Perspective 3D](http://localhost:4817/?version=3d) | Open the clock to tilt the camera from 0° to 48°. The koi swim at different depths above a textured bed. Requires WebGL 2 and falls back to the overhead view. |
 | [2026 zero-shot](http://localhost:4817/?version=2026-0-shot) | The illustrated pond waits for **Play music**. |
 | [2023](http://localhost:4817/?version=2023) | The original sketch from commit `e392766` starts on click. |

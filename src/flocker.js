@@ -123,13 +123,19 @@ export default class Flocker extends Boid {
   }
 
   avoidance(obstacles) {
-    let scanRadius = 100;
     let adjustment = this.p.createVector();
     for (let other of obstacles) {
+      const scanRadius = other.rock ? other.r + 42 : 100;
       const otherPos = this.p.createVector(other.x, other.y);
       let d = this.getDistanceFrom(other.x, other.y);
       if (d < scanRadius) {
         let diff = p5.Vector.sub(this.position, otherPos);
+        if (other.rock && d < other.r + 8) {
+          // Steer out if a new rock lands over a swimming fish.
+          if (d === 0) diff.set(1, 0);
+          adjustment.add(diff.setMag(this.speed * 2));
+          continue;
+        }
         let orthL = p5.Vector.fromAngle(diff.heading() + Math.PI / 2);
         let orthR = p5.Vector.fromAngle(diff.heading() - Math.PI / 2);
         // find which has smallest cosine distance to this boid

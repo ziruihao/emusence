@@ -15,7 +15,7 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D normals, sky, gravel, waves, koi, pads;
 uniform vec2 pixel;
-uniform bool overhead;
+uniform bool overhead, rocks;
 uniform float t, aspect, hour;
 void main(){
   float altitude = cos((hour-12.)*.261799);
@@ -123,6 +123,13 @@ void main(){
   plant += gold*pad.a*exposure*(.16*beam+.055*flash+.08*crest);
   plant += gold*pad.a*(.22+.23*dusk+.16*beam)*rim*exposure;
   plant *= 1.-.34*lip;
+  if (rocks) {
+    // Matte granite stays above the glitter. Only its edge catches wave light.
+    plant = pad.rgb*(ambient*.31+diffuse*exposure*.86);
+    plant += gold*exposure*rim*pad.a*(.10+.45*max(0.,slope.y));
+    water *= 1.-.24*shade.a;
+    water += gold*exposure*nearSide.a*(.07+.30*abs(slope.y));
+  }
   water = water*(1.-pad.a)+plant;
   water *= 1.-.45*dot(uv-.5,uv-.5);
   color = vec4(water,1.);
@@ -147,7 +154,13 @@ function program(gl) {
   return result;
 }
 
-export function makeWater(canvas, fishCanvas, leaves, overhead = false) {
+export function makeWater(
+  canvas,
+  fishCanvas,
+  leaves,
+  overhead = false,
+  rocks = false
+) {
   const gl = canvas.getContext("webgl2", {
     antialias: false,
     depth: false,
@@ -189,6 +202,7 @@ export function makeWater(canvas, fishCanvas, leaves, overhead = false) {
   async function init() {
     const shader = program(gl);
     gl.uniform1i(gl.getUniformLocation(shader, "overhead"), overhead);
+    gl.uniform1i(gl.getUniformLocation(shader, "rocks"), rocks);
     locations = ["t", "aspect", "hour", "pixel"].map((key) =>
       gl.getUniformLocation(shader, key)
     );
