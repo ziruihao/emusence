@@ -51,7 +51,7 @@ void main(){
   vec3 deep = mix(vec3(.012,.074,.106),vec3(.026,.265,.268),day);
   vec3 bottom = deep*light + stones*vec3(.39,.39,.29)*(.25+.85*day);
   float shallow = smoothstep(.32,1.,y+.27*scene.b-.055);
-  bottom = mix(deep,bottom,shallow*.93);
+  bottom = mix(deep,bottom,.35+.65*shallow);
   // Convert the same deflection used by the gravel back into screen
   // coordinates at the fish's depth, partway down to the lakebed.
   float depth = .61-.19*shallow;
@@ -64,12 +64,12 @@ void main(){
     + (texture(koi,fishUV+blur)+texture(koi,fishUV-blur)
     + texture(koi,fishUV+vec2(blur.x,-blur.y))
     + texture(koi,fishUV+vec2(-blur.x,blur.y)))*.125;
-  vec3 transmission = exp(-depth*vec3(.50,.30,.24));
+  vec3 transmission = exp(-depth*vec3(.26,.16,.12));
   vec3 litFish = fish.rgb*(.69+.52*day)*light*transmission;
   litFish += deep*(1.-transmission)*fish.a;
   bottom = mix(bottom,bottom*(1.-fish.a)+litFish,.92);
   float fresnel = clamp(1.04-y*1.25+slope.y*.25,.06,.97);
-  vec3 water = mix(bottom,mirror,.88*fresnel*(1.-.45*fish.a));
+  vec3 water = mix(bottom,mirror,.36*fresnel*(1.-.45*fish.a));
   // Narrow specular facets sit over the broader column of scattered light.
   float sunY = .22 + .32*abs(altitude);
   vec2 ray = vec2(dx, (y-sunY)*.50);
@@ -368,7 +368,7 @@ function softwareWater(canvas, fishCanvas, leaves) {
       const { width: w, height: h } = canvas;
       // Composite before the displacement pass so waves bend the fish too.
       ctx.putImageData(bed, 0, 0);
-      ctx.globalAlpha = 0.7;
+      ctx.globalAlpha = 0.9;
       ctx.drawImage(fishCanvas, 0, 0, w, h);
       // Refract the pads' reflections, then draw their dry tops through
       // the same time-of-day filter as the rest of the software scene.
