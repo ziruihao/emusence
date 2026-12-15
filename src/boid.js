@@ -1,3 +1,4 @@
+import { toPlane } from "./plane.mjs";
 import { clusters, options, UI } from ".";
 import { drawFish } from "./pond";
 import p5 from "p5";
@@ -49,7 +50,15 @@ export default class Boid {
   }
 
   iterate(tick) {
-    this.position.add(this.velocity);
+    if (this.p.pondFrame) {
+      // Keep steering and obstacle coordinates in screen space, but travel
+      // the same distance on the pond in every direction.
+      const frame = this.p.pondFrame(this.position.x, this.position.y);
+      const local = toPlane(frame, this.velocity);
+      const step = this.velocity.mag() / (Math.hypot(local.x, local.y) || 1);
+      this.position.x += this.velocity.x * step;
+      this.position.y += this.velocity.y * step;
+    } else this.position.add(this.velocity);
     if (this.newVelocity.mag() > 0) {
       this.velocity.add(this.newVelocity);
       if (this.fleeing == 2) {

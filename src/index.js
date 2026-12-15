@@ -1,3 +1,4 @@
+import { pondFrame } from "./plane.mjs";
 import { makeWater } from "./water";
 import Flocker from "./flocker";
 import Predator from "./predator";
@@ -324,6 +325,7 @@ new p5((p) => {
     const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
     canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
     if (guided) {
+      p.pondFrame = (x, y) => pondFrame(x, y, p.width, p.height);
       water = makeWater($("surface"), canvas);
       UI.population.value = Math.min(
         84,

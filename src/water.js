@@ -1,3 +1,4 @@
+import { plane } from "./plane.mjs";
 import { Waves } from "./waves.mjs";
 
 const vertex = `#version 300 es
@@ -40,7 +41,8 @@ void main(){
   vec3 trees = vec3(.027,.13,.14)*(.3+.85*day)*(.46+scene.b);
   vec3 mirror = mix(trees,air,opening*opening);
   // The bottom moves only a fraction of the reflected sky's displacement.
-  vec2 bed = vec2((uv.x-.5)*aspect,y*1.85)/(.82+y*.34);
+  float scale = ${plane.distance}+y*${plane.recession};
+  vec2 bed = vec2((uv.x-.5)*aspect,y*${plane.tilt})/scale;
   vec3 stones = texture(gravel,bed + slope*.016).rgb;
   float light = .87+.14*scene.b+.12*c.z+.11*a.z;
   float caustics = max(0.,1.-abs(a.z+b.z*.65+c.z*.38)*8.);
@@ -49,13 +51,24 @@ void main(){
   vec3 bottom = deep*light + stones*vec3(.39,.39,.29)*(.25+.85*day);
   float shallow = smoothstep(.32,1.,y+.27*scene.b-.055);
   bottom = mix(deep,bottom,shallow*.87);
-  // Refract submerged bodies separately. Premultiplied alpha keeps
-  // translucent fins and the penumbra of each shadow free of dark fringes.
-  vec4 fish = texture(koi,uv + slope*vec2(.004/aspect,.006));
-  vec3 litFish = fish.rgb * (.63+.49*day)*light;
-  bottom = bottom*(1.-fish.a) + litFish;
+  // Convert the same deflection used by the gravel back into screen
+  // coordinates at the fish's depth, partway down to the lakebed.
+  float depth = .61-.19*shallow;
+  float dy = slope.y*scale*scale/(${plane.distance}*${plane.tilt});
+  float du = slope.x*scale/aspect + (uv.x-.5)*${plane.recession}*dy/scale;
+  vec2 fishUV = uv + vec2(du,dy)*(.016*depth);
+  // Filter premultiplied color and coverage together to soften fins.
+  vec2 blur = vec2(1./aspect,1.)*(.00026+.001*depth);
+  vec4 fish = texture(koi,fishUV)*.5
+    + (texture(koi,fishUV+blur)+texture(koi,fishUV-blur)
+    + texture(koi,fishUV+vec2(blur.x,-blur.y))
+    + texture(koi,fishUV+vec2(-blur.x,blur.y)))*.125;
+  vec3 transmission = exp(-depth*vec3(.50,.30,.24));
+  vec3 litFish = fish.rgb*(.69+.52*day)*light*transmission;
+  litFish += deep*(1.-transmission)*fish.a;
+  bottom = mix(bottom,bottom*(1.-fish.a)+litFish,.92);
   float fresnel = clamp(1.04-y*1.25+slope.y*.25,.06,.97);
-  vec3 water = mix(bottom,mirror,fresnel*(1.-.66*fish.a));
+  vec3 water = mix(bottom,mirror,fresnel*(1.-.45*fish.a));
   // Narrow specular facets sit over the broader column of scattered light.
   float sunY = .22 + .32*abs(altitude);
   vec2 ray = vec2(dx, (y-sunY)*.50);
@@ -97,7 +110,7 @@ export function makeWater(canvas, fishCanvas) {
     depth: false,
     alpha: false,
   });
-  if (!gl) return softwareWater(canvas);
+  if (!gl) return softwareWater(canvas, fishCanvas);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let budget = 1650000,
     slow = 0;
@@ -175,7 +188,7 @@ export function makeWater(canvas, fishCanvas) {
       const replacement = canvas.cloneNode(false);
       replacement.hidden = false;
       canvas.replaceWith(replacement);
-      fallback = softwareWater(replacement);
+      fallback = softwareWater(replacement, fishCanvas);
     });
   }
   canvas.addEventListener("webglcontextlost", (e) => {
@@ -239,8 +252,8 @@ export function makeWater(canvas, fishCanvas) {
 }
 // Software path for devices without WebGL. Refract a still of the same
 // sunset using the live wave normals instead of redrawing the whole sky.
-function softwareWater(canvas) {
-  const ctx = canvas.getContext("2d");
+function softwareWater(canvas, fishCanvas) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const still = new Image();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let tank,
@@ -270,7 +283,8 @@ function softwareWater(canvas) {
       canvas.height
     );
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    bed = new Uint32Array(pixels.data.buffer);
+    bed = pixels;
+    fishCanvas.classList.add("submerged");
     frame = ctx.createImageData(canvas.width, canvas.height);
   }
   still.onload = resize;
@@ -298,6 +312,12 @@ function softwareWater(canvas) {
       tank.advance(seconds);
       const data = new Uint32Array(frame.data.buffer);
       const { width: w, height: h } = canvas;
+      // Composite before the displacement pass so waves bend the fish too.
+      ctx.putImageData(bed, 0, 0);
+      ctx.globalAlpha = 0.64;
+      ctx.drawImage(fishCanvas, 0, 0, w, h);
+      ctx.globalAlpha = 1;
+      const scene = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
       const { pixels } = tank;
       for (let y = 0; y < h; y++) {
         const row = Math.floor((y * tank.h) / h) * tank.w;
@@ -315,7 +335,7 @@ function softwareWater(canvas) {
             h - 1,
             Math.max(0, Math.round(y + drift + (pixels[i + 1] - 128) * 0.34))
           );
-          data[y * w + x] = bed[v * w + u];
+          data[y * w + x] = scene[v * w + u];
         }
       }
       ctx.putImageData(frame, 0, 0);

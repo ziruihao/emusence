@@ -1,3 +1,5 @@
+import { toPlane } from "./plane.mjs";
+
 // Draw in local coordinates, with the nose pointing along the positive x axis.
 const body = new Path2D(
   "M22 0 C21 -8 6 -9 -5 -6 Q-14 -3 -25 -1 L-25 1 Q-14 3 -5 6 C6 9 21 8 22 0"
@@ -47,7 +49,9 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
   // Ease through the shortest turn, including across the -π/π boundary.
   // Keep the simulation heading untouched for flocking and pitch changes.
   const submerged = p.canvas.classList.contains("submerged");
-  const target = velocity.heading();
+  const frame = p.pondFrame?.(position.x, position.y);
+  const local = frame ? toPlane(frame, velocity) : velocity;
+  const target = Math.atan2(local.y, local.x);
   fish.drawHeading ??= target;
   const delta = target - fish.drawHeading;
   const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -67,6 +71,7 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
     : coats[pattern % coats.length];
   ctx.save();
   ctx.translate(position.x, position.y);
+  if (frame) ctx.transform(frame.scale, 0, frame.shear, frame.depth, 0, 0);
   const opacity = fish.verseOpacity ?? 1;
   ctx.globalAlpha = opacity;
   if (orbs && !predator) {
@@ -94,13 +99,14 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
     }
   }
   const size =
+    (frame ? 1.16 : 1) *
     Math.min(1, Math.max(0.5, Math.sqrt((p.width * p.height) / 1200000))) *
     (predator ? 1.95 : 0.65 + (pattern % 17) * 0.025);
   ctx.save();
-  ctx.translate(5 * size, 10 * size);
+  ctx.translate(5 * size, (frame ? 15 : 10) * size);
   ctx.rotate(fish.drawHeading);
   ctx.scale(size, size);
-  ctx.fillStyle = submerged ? "#061c25a8" : "#50482720";
+  ctx.fillStyle = submerged ? "#041d2766" : "#50482720";
   ctx.fill(body);
   ctx.restore();
   ctx.rotate(fish.drawHeading);
@@ -180,10 +186,10 @@ function rings(ctx, x, y, r) {
   }
   ctx.restore();
 }
-function leaf(ctx, x, y, r, angle, light, rand) {
+function leaf(ctx, x, y, r, angle, light, rand, projected) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1, 0.87);
+  if (!projected) ctx.scale(1, 0.87);
   ctx.rotate(angle);
   ctx.scale(r / 50, r / 50);
   const path = new Path2D();
@@ -197,12 +203,22 @@ function leaf(ctx, x, y, r, angle, light, rand) {
   wash.addColorStop(0, light ? "#b4b976" : "#81966a");
   wash.addColorStop(1, light ? "#83995f" : "#476c57");
   ctx.fillStyle = wash;
-  ctx.shadowColor = "#44543835";
-  ctx.shadowOffsetY = 6;
-  ctx.shadowOffsetX = 3;
+  ctx.shadowColor = projected ? "#031f28a6" : "#44543835";
+  ctx.shadowOffsetY = projected ? 2 : 6;
+  ctx.shadowOffsetX = projected ? 1 : 3;
   ctx.shadowBlur = 4;
   ctx.fill(path);
   ctx.shadowColor = "transparent";
+  if (projected) {
+    // A narrow glint where the water meets the leaf.
+    const rim = ctx.createLinearGradient(-30, -45, 28, 45);
+    rim.addColorStop(0, "#ffefc570");
+    rim.addColorStop(0.6, "#ffefc500");
+    rim.addColorStop(1, "#092d3350");
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.25;
+    ctx.stroke(path);
+  }
   ctx.clip(path);
   for (let i = 0; i < 17; i++) {
     ctx.rotate((Math.PI * 2) / 17);
@@ -228,10 +244,10 @@ function leaf(ctx, x, y, r, angle, light, rand) {
   dot(ctx, 0, 0, 3, "#dad78d");
   ctx.restore();
 }
-function lotus(ctx, x, y, size) {
+function lotus(ctx, x, y, size, projected) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(size, size * 0.85);
+  ctx.scale(size, projected ? size : size * 0.85);
   for (let layer = 0; layer < 2; layer++) {
     for (let j = 0; j < 11; j++) {
       ctx.rotate((Math.PI * 2) / 11);
@@ -285,11 +301,18 @@ export function paintPond(p, obstacles, blue = false) {
   leaves.canvas.style.height = h + "px";
   leaves.scale(density, density);
   for (const { x, y, seed, r } of obstacles) {
-    leaf(leaves, x, y, r, seed, false, rand);
-    if (seed < 4) {
-      leaf(leaves, x + r * 0.98, y - r * 0.63, r * 0.63, seed + 3, true, rand);
-      leaf(leaves, x + r * 1.3, y + r * 0.33, r * 0.36, seed + 1, false, rand);
-      if (seed < 3) lotus(leaves, x + r * 0.57, y - r * 0.12, r / 54);
+    leaves.save();
+    leaves.translate(x, y);
+    if (blue) {
+      const { scale, shear, depth } = p.pondFrame(x, y);
+      leaves.transform(scale, 0, shear, depth, 0, 0);
     }
+    leaf(leaves, 0, 0, r, seed, false, rand, blue);
+    if (seed < 4) {
+      leaf(leaves, r * 0.98, -r * 0.63, r * 0.63, seed + 3, true, rand, blue);
+      leaf(leaves, r * 1.3, r * 0.33, r * 0.36, seed + 1, false, rand, blue);
+      if (seed < 3) lotus(leaves, r * 0.57, -r * 0.12, r / 54, blue);
+    }
+    leaves.restore();
   }
 }
