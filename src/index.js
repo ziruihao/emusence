@@ -253,7 +253,7 @@ function wireControls() {
 const view = new URLSearchParams(location.search).get("version")?.toLowerCase();
 const rocks = view === "2d";
 function rockRadius(width, seed) {
-  return Math.min(78, width * 0.094) * (0.89 + 0.11 * Math.sin(seed * 4));
+  return Math.min(78, width * 0.094) * (0.81 + 0.22 * Math.sin(seed * 4));
 }
 if (rocks) {
   $("hour").value = 12 * 60;

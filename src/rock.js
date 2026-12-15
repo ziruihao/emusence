@@ -30,9 +30,15 @@ function carve(seed) {
   const angle = random() * Math.PI,
     c = Math.cos(angle),
     s = Math.sin(angle);
-  const aspect = 0.65 + 0.25 * random(),
-    warm = random() * 30 - 15,
-    tone = random() * 42 - 22;
+  // Rounded cobbles, tapered slate, blocky granite and banded schist.
+  const kind = Math.floor(seed * 4) % 4;
+  const aspect = [0.88, 0.56, 0.77, 0.66][kind] + 0.11 * random();
+  const taper = [0.06, 0.31, 0.12, -0.19][kind];
+  const corners = [2, 0.96, 0.22, 1.5][kind];
+  const warmth = [6, -9, 13, -3][kind] + random() * 10 - 5;
+  const tone = [4, -14, -5, -10][kind] + random() * 14 - 7;
+  const grainScale = [0.48, 0.23, 1, 0.54][kind];
+  const phase = random() * 6;
   const heights = new Float32Array(size * size);
   const radius = size * 0.425;
   for (let j = 0; j < size; j++)
@@ -40,10 +46,12 @@ function carve(seed) {
       const x = (i - size / 2) / radius,
         y = (j - size / 2) / radius;
       const u = x * c + y * s,
-        v = (y * c - x * s) / aspect;
-      const d = Math.sqrt(u * u * u * u + v * v * v * v + 1.12 * u * u * v * v);
+        v = (y * c - x * s) / (aspect * (1 + taper * u));
+      const d = Math.sqrt(
+        u * u * u * u + v * v * v * v + corners * u * u * v * v
+      );
       const rough =
-        0.46 * noise(x * 2, y * 2) +
+        0.36 * noise(x * 2, y * 2) +
         0.15 * noise(x * 5, y * 5) +
         0.047 * noise(x * 13, y * 13) +
         0.015 * noise(x * 36, y * 36);
@@ -60,28 +68,36 @@ function carve(seed) {
         (0.72 + 0.35 * dx + 0.59 * dy) / Math.hypot(dx, dy, 1)
       );
       const wet = 1 - smooth(clamp((h - 0.32) * 6));
-      const seam = Math.abs(
-        (i * c + j * s) * 0.053 +
-          noise(i * 0.04, j * 0.04) * 0.54 +
-          noise(i * 0.13, j * 0.13) * 0.13
-      );
-      const quartz = clamp(1 - Math.abs(seam - 4.5) * 13);
+      const u = (i - size / 2) * c + (j - size / 2) * s;
+      const v = (j - size / 2) * c - (i - size / 2) * s;
+      const mottling = noise(u * 0.028, v * 0.028);
+      const strata =
+        v * 0.13 +
+        u * 0.033 +
+        phase +
+        mottling * 1.4 +
+        noise(i * 0.12, j * 0.12) * 0.28;
+      const seam = kind === 3 ? Math.sin(strata) : (strata - 3) * 0.42;
+      const quartz = clamp(1 - Math.abs(seam) * 6);
       const fleck = random();
       const texture =
-        27 * noise(i * 0.055, j * 0.055) +
-        32 * noise(i * 0.19, j * 0.19) +
-        19 * (fleck - 0.5) +
-        (fleck > 0.982 ? 45 : 0) +
-        quartz * 42;
+        26 * mottling +
+        grainScale *
+          (30 * noise(i * 0.19, j * 0.19) +
+            18 * (fleck - 0.5) +
+            (fleck > 0.98 ? 38 : 0)) +
+        (kind === 1 ? 9 * Math.sin(strata * 2) : quartz * 32);
       const value =
-        (65 + tone + 102 * light + texture + 24 * h) * (1 - 0.35 * wet) +
-        wet * light ** 8 * 64;
+        (61 + tone + 79 * light + texture + 18 * h) * (1 - 0.23 * wet) +
+        wet * light ** 8 * 32;
+      // Cool reflected light wraps around the damp sides.
+      const warm = warmth * (1 - wet);
       image.data.set(
         [
-          value + warm,
-          value + 1 + wet * 10,
-          value - warm - 4 + wet * 14,
-          255 * clamp(h * 6),
+          value + warm - 8 - wet * 16,
+          value + 7 + wet * 12,
+          value - warm + wet * 20,
+          255 * smooth(clamp(h * 3.6)),
         ],
         4 * k
       );

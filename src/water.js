@@ -109,7 +109,7 @@ void main(){
   vec2 drift = pixel*clamp(slope*vec2(5.,9.),-3.,3.);
   vec4 shade = texture(pads,uv+toward*(3.+3.*dusk)+drift*.6);
   vec4 echo = texture(pads,uv-pixel*vec2(0.,8.)+drift*1.8);
-  water *= 1.-.30*farSide.a-.22*shade.a;
+  water *= 1.-(rocks ? .16 : .30)*farSide.a-.22*shade.a;
   water = water*(1.-.25*echo.a)+.16*echo.rgb*gold*(.32+.68*day);
 
   // Broad, diffuse sky light on waxy leaves and petals. Use the same
@@ -125,10 +125,10 @@ void main(){
   plant *= 1.-.34*lip;
   if (rocks) {
     // Matte granite stays above the glitter. Only its edge catches wave light.
-    plant = pad.rgb*(ambient*.31+diffuse*exposure*.86);
-    plant += gold*exposure*rim*pad.a*(.10+.45*max(0.,slope.y));
-    water *= 1.-.24*shade.a;
-    water += gold*exposure*nearSide.a*(.07+.30*abs(slope.y));
+    vec3 bounce = mix(deep,ambient,.36);
+    plant = pad.rgb*(ambient*.27+diffuse*exposure*.68)+bounce*pad.a*.22;
+    plant += gold*exposure*rim*pad.a*(.05+.25*max(0.,slope.y));
+    water += gold*exposure*nearSide.a*(.035+.16*abs(slope.y));
   }
   water = water*(1.-pad.a)+plant;
   water *= 1.-.45*dot(uv-.5,uv-.5);
