@@ -73,6 +73,13 @@ void main(){
   vec3 litFish = fish.rgb*(.69+.52*day)*light*transmission;
   litFish += deep*(1.-transmission)*fish.a;
   bottom = mix(bottom,bottom*(1.-fish.a)+litFish,.92);
+  if (overhead) {
+    // Suspended particles scatter ambient light even outside the sunbeam.
+    // The shorter water column above the koi preserves their markings.
+    vec3 scatter = mix(vec3(.035,.12,.19),vec3(.055,.43,.50),day);
+    float density = .29 + .09*c.z + .05*a.z;
+    bottom = mix(bottom,scatter,density*(1.-.62*fish.a));
+  }
   float fresnel = clamp(1.04-y*1.25+slope.y*.25,.06,.97);
   if (overhead) fresnel = .36+slope.y*.25;
   vec3 water = mix(bottom,mirror,.36*fresnel*(1.-.45*fish.a));
@@ -335,7 +342,7 @@ function softwareWater(canvas, fishCanvas, leaves, overhead) {
       const tile = Math.max(canvas.height, canvas.width * 0.6);
       for (let x = 0; x < canvas.width; x += tile)
         ctx.drawImage(still, x, 0, tile, tile);
-      ctx.fillStyle = "#0045549c";
+      ctx.fillStyle = "#07586ab8";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     } else {
       // Preserve the column of sunlight in the left third on phones.
@@ -384,7 +391,7 @@ function softwareWater(canvas, fishCanvas, leaves, overhead) {
       const { width: w, height: h } = canvas;
       // Composite before the displacement pass so waves bend the fish too.
       ctx.putImageData(bed, 0, 0);
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = overhead ? 0.8 : 0.9;
       ctx.drawImage(fishCanvas, 0, 0, w, h);
       // Refract the pads' reflections, then draw their dry tops through
       // the same time-of-day filter as the rest of the software scene.

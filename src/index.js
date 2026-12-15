@@ -250,7 +250,8 @@ function wireControls() {
   });
 }
 
-const view = new URLSearchParams(location.search).get("version");
+const view = new URLSearchParams(location.search).get("version")?.toLowerCase();
+if (view === "2d") $("hour").value = 12 * 60;
 if (view === "3d") {
   import("./scene").then(
     ({ makeScene }) => new p5((p) => sketch(p, makeScene)),
