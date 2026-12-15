@@ -657,6 +657,16 @@ a {
     center/100% 10px no-repeat;
   margin: 12px 0;
 }
+.guided {
+  --play-space: 54px;
+}
+.guided.overhead {
+  --play-space: 0px;
+}
+.overhead header,
+.overhead #play {
+  display: none;
+}
 .guided #panel {
   width: min(298px, 93vw);
   right: var(--edge);
@@ -669,7 +679,7 @@ a {
 .guided #panel:has([aria-expanded="false"]) {
   max-height: none;
   bottom: calc(var(--edge) * 0.8);
-  right: calc(var(--edge) + 108px);
+  right: calc(var(--edge) + 54px + var(--play-space));
   width: 44px;
   height: 44px;
   overflow: visible;
@@ -741,7 +751,7 @@ a {
   clip-path: inset(50%);
 }
 .guided #sound {
-  right: calc(var(--edge) + 54px);
+  right: calc(var(--edge) + var(--play-space));
 }
 #sound.muted .on,
 #sound:not(.muted) .off {

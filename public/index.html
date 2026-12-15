@@ -11,6 +11,9 @@
       if (!original && version !== "2026-0-shot") {
         document.documentElement.classList.add("guided", "opening");
       }
+      if (version?.toLowerCase() === "2d") {
+        document.documentElement.classList.add("overhead");
+      }
       const stylesheet = document.createElement("link");
       stylesheet.rel = "stylesheet";
       stylesheet.href = original ? "2023.css" : "style.css";
