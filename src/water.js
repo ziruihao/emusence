@@ -13,7 +13,8 @@ const fragment = `#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
-uniform sampler2D normals, sky, gravel, waves, koi;
+uniform sampler2D normals, sky, gravel, waves, koi, pads;
+uniform vec2 pixel;
 uniform float t, aspect, hour;
 void main(){
   float altitude = cos((hour-12.)*.261799);
@@ -81,6 +82,34 @@ void main(){
   // A wave facing the light catches a highlight even over dark stones.
   float crest = clamp(wake.y-wake.x*.35,-.2,.24);
   water += gold*max(0.,crest)*.93 + min(0.,crest)*.42;
+  // A low sun grazes the far rim. Sample coverage toward the light
+  // for transmitted light and away from it for the shaded near lip.
+  vec2 toward = normalize(vec2(-dx,-.34-y)) * pixel;
+  vec4 pad = texture(pads,uv);
+  vec4 farSide = texture(pads,uv+toward*2.);
+  vec4 nearSide = texture(pads,uv-toward*1.6);
+  float rim = 1.-farSide.a;
+  float lip = 1.-nearSide.a;
+  // Keep the plant still while the water bends its contact shadow
+  // and the short reflection extending toward the viewer.
+  vec2 drift = pixel*clamp(slope*vec2(5.,9.),-3.,3.);
+  vec4 shade = texture(pads,uv+toward*(3.+3.*dusk)+drift*.6);
+  vec4 echo = texture(pads,uv-pixel*vec2(0.,8.)+drift*1.8);
+  water *= 1.-.30*farSide.a-.22*shade.a;
+  water = water*(1.-.25*echo.a)+.16*echo.rgb*gold*(.32+.68*day);
+
+  // Broad, diffuse sky light on waxy leaves and petals. Use the same
+  // solar column as the water, with a much softer specular response.
+  float exposure = .46+.54*day;
+  vec3 ambient = mix(deep,clamp(air,0.,1.),.54);
+  // Diffuse illumination retains cool skylight even at sunset.
+  vec3 diffuse = mix(gold,vec3(.85,.99,1.),.58*dusk);
+  vec3 plant = pad.rgb*(ambient*.40 + diffuse*exposure*(.64+.28*beam+.11*haze));
+  plant += ambient*pad.a*.09;
+  plant += gold*pad.a*exposure*(.16*beam+.055*flash+.08*crest);
+  plant += gold*pad.a*(.22+.23*dusk+.16*beam)*rim*exposure;
+  plant *= 1.-.34*lip;
+  water = water*(1.-pad.a)+plant;
   water *= 1.-.45*dot(uv-.5,uv-.5);
   color = vec4(water,1.);
 }`;
@@ -104,18 +133,19 @@ function program(gl) {
   return result;
 }
 
-export function makeWater(canvas, fishCanvas) {
+export function makeWater(canvas, fishCanvas, leaves) {
   const gl = canvas.getContext("webgl2", {
     antialias: false,
     depth: false,
     alpha: false,
   });
-  if (!gl) return softwareWater(canvas, fishCanvas);
+  if (!gl) return softwareWater(canvas, fishCanvas, leaves);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let budget = 1650000,
     slow = 0;
   let tank,
     time = 0,
+    padsDirty = true,
     ready = false,
     locations;
   function resize() {
@@ -144,10 +174,10 @@ export function makeWater(canvas, fishCanvas) {
   }
   async function init() {
     const shader = program(gl);
-    locations = ["t", "aspect", "hour"].map((key) =>
+    locations = ["t", "aspect", "hour", "pixel"].map((key) =>
       gl.getUniformLocation(shader, key)
     );
-    const maps = ["normals", "sky", "gravel", "waves", "koi"];
+    const maps = ["normals", "sky", "gravel", "waves", "koi", "pads"];
     await Promise.all(
       maps.map(async (key, index) => {
         const image = new Image();
@@ -175,6 +205,7 @@ export function makeWater(canvas, fishCanvas) {
     );
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     resize();
+    padsDirty = true;
     ready = true;
     canvas.hidden = false;
     fishCanvas.classList.add("submerged");
@@ -188,18 +219,22 @@ export function makeWater(canvas, fishCanvas) {
       const replacement = canvas.cloneNode(false);
       replacement.hidden = false;
       canvas.replaceWith(replacement);
-      fallback = softwareWater(replacement, fishCanvas);
+      fallback = softwareWater(replacement, fishCanvas, leaves);
     });
   }
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     ready = false;
+    leaves.hidden = false;
     fishCanvas.classList.remove("submerged");
     canvas.hidden = true;
   });
   canvas.addEventListener("webglcontextrestored", start);
   start();
   return {
+    refreshPads() {
+      padsDirty = true;
+    },
     resize() {
       if (fallback) return fallback.resize();
       if (ready) resize();
@@ -210,8 +245,7 @@ export function makeWater(canvas, fishCanvas) {
     },
     render(seconds, hour) {
       if (fallback) return fallback.render(seconds, hour);
-      // Lower only the water resolution on slower devices. The leaves and
-      // typography retain their native resolution.
+      // Lower the scene resolution on slower devices.
       if (seconds > 0.036) slow++;
       else slow = Math.max(0, slow - 1);
       if (ready && slow > 18 && canvas.width * canvas.height > 300000) {
@@ -222,6 +256,25 @@ export function makeWater(canvas, fishCanvas) {
       if (!ready) return;
       if (!reduced.matches) time += seconds;
       tank.advance(seconds);
+      if (padsDirty) {
+        gl.activeTexture(gl.TEXTURE5);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          leaves
+        );
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(
+          gl.TEXTURE_2D,
+          gl.TEXTURE_MIN_FILTER,
+          gl.LINEAR_MIPMAP_LINEAR
+        );
+        padsDirty = false;
+        leaves.hidden = true;
+      }
       gl.activeTexture(gl.TEXTURE4);
       gl.texImage2D(
         gl.TEXTURE_2D,
@@ -246,13 +299,14 @@ export function makeWater(canvas, fishCanvas) {
       gl.uniform1f(locations[0], time);
       gl.uniform1f(locations[1], innerWidth / innerHeight);
       gl.uniform1f(locations[2], hour);
+      gl.uniform2f(locations[3], 1 / innerWidth, 1 / innerHeight);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };
 }
 // Software path for devices without WebGL. Refract a still of the same
 // sunset using the live wave normals instead of redrawing the whole sky.
-function softwareWater(canvas, fishCanvas) {
+function softwareWater(canvas, fishCanvas, leaves) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const still = new Image();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -316,6 +370,10 @@ function softwareWater(canvas, fishCanvas) {
       ctx.putImageData(bed, 0, 0);
       ctx.globalAlpha = 0.64;
       ctx.drawImage(fishCanvas, 0, 0, w, h);
+      // Refract the pads' reflections, then draw their dry tops through
+      // the same time-of-day filter as the rest of the software scene.
+      ctx.globalAlpha = 0.23;
+      ctx.drawImage(leaves, 0, 6, w, h);
       ctx.globalAlpha = 1;
       const scene = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
       const { pixels } = tank;
@@ -339,6 +397,13 @@ function softwareWater(canvas, fishCanvas) {
         }
       }
       ctx.putImageData(frame, 0, 0);
+      ctx.save();
+      ctx.shadowColor = "#071f2ab0";
+      ctx.shadowOffsetY = 2;
+      ctx.shadowBlur = 4;
+      ctx.drawImage(leaves, 0, 0, w, h);
+      ctx.restore();
+      leaves.hidden = true;
     },
   };
 }

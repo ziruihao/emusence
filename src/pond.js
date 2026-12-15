@@ -199,26 +199,21 @@ function leaf(ctx, x, y, r, angle, light, rand, projected) {
     path.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
   }
   path.closePath();
-  const wash = ctx.createRadialGradient(-12, -15, 0, 2, 2, 60);
+  // Guided leaves store pigment and coverage. Lighting comes from the pond.
+  const wash = projected
+    ? ctx.createRadialGradient(0, 0, 0, 0, 0, 50)
+    : ctx.createRadialGradient(-12, -15, 0, 2, 2, 60);
   wash.addColorStop(0, light ? "#b4b976" : "#81966a");
   wash.addColorStop(1, light ? "#83995f" : "#476c57");
   ctx.fillStyle = wash;
-  ctx.shadowColor = projected ? "#031f28a6" : "#44543835";
-  ctx.shadowOffsetY = projected ? 2 : 6;
-  ctx.shadowOffsetX = projected ? 1 : 3;
-  ctx.shadowBlur = 4;
+  if (!projected) {
+    ctx.shadowColor = "#44543835";
+    ctx.shadowOffsetY = 6;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowBlur = 4;
+  }
   ctx.fill(path);
   ctx.shadowColor = "transparent";
-  if (projected) {
-    // A narrow glint where the water meets the leaf.
-    const rim = ctx.createLinearGradient(-30, -45, 28, 45);
-    rim.addColorStop(0, "#ffefc570");
-    rim.addColorStop(0.6, "#ffefc500");
-    rim.addColorStop(1, "#092d3350");
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 1.25;
-    ctx.stroke(path);
-  }
   ctx.clip(path);
   for (let i = 0; i < 17; i++) {
     ctx.rotate((Math.PI * 2) / 17);
@@ -248,6 +243,13 @@ function lotus(ctx, x, y, size, projected) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, projected ? size : size * 0.85);
+  if (projected) {
+    const shade = ctx.createRadialGradient(0, 2, 4, 0, 2, 26);
+    shade.addColorStop(0, "#102527a0");
+    shade.addColorStop(1, "#10252700");
+    ctx.fillStyle = shade;
+    ctx.fillRect(-26, -24, 52, 52);
+  }
   for (let layer = 0; layer < 2; layer++) {
     for (let j = 0; j < 11; j++) {
       ctx.rotate((Math.PI * 2) / 11);

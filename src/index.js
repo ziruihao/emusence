@@ -300,6 +300,7 @@ new p5((p) => {
   }
   function repaint() {
     paintPond(p, obstacles, guided);
+    water?.refreshPads?.();
     $("clear").disabled = !obstacles.length;
   }
   function predators() {
@@ -326,7 +327,7 @@ new p5((p) => {
     canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
     if (guided) {
       p.pondFrame = (x, y) => pondFrame(x, y, p.width, p.height);
-      water = makeWater($("surface"), canvas);
+      water = makeWater($("surface"), canvas, leaves);
       UI.population.value = Math.min(
         84,
         Math.max(32, Math.round((p.width * p.height) / 18000))
