@@ -42,8 +42,20 @@ function dot(ctx, x, y, r, color) {
   ctx.fill();
 }
 
-export function drawFish(fish, predator, clusters, orbs, tick) {
+export function drawFish(fish, predator, clusters, orbs, seconds) {
   const { p, position, velocity, pattern } = fish;
+  // Ease through the shortest turn, including across the -π/π boundary.
+  // Keep the simulation heading untouched for flocking and pitch changes.
+  const target = velocity.heading();
+  fish.drawHeading ??= target;
+  const delta = target - fish.drawHeading;
+  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+  const maxTurn = seconds * 5;
+  const eased = turn * (1 - Math.exp(-seconds / 0.13));
+  fish.drawHeading += Math.max(-maxTurn, Math.min(maxTurn, eased));
+  fish.tailPhase ??= pattern;
+  fish.tailPhase += seconds * (3.1 + (pattern % 11) * 0.08);
+
   const ctx = p.drawingContext;
   const [base, spot] = predator
     ? ["#771d21", ink]
@@ -76,16 +88,16 @@ export function drawFish(fish, predator, clusters, orbs, tick) {
     (predator ? 1.95 : 0.65 + (pattern % 17) * 0.025);
   ctx.save();
   ctx.translate(5 * size, 10 * size);
-  ctx.rotate(velocity.heading());
+  ctx.rotate(fish.drawHeading);
   ctx.scale(size, size);
   ctx.fillStyle = "#50482720";
   ctx.fill(body);
   ctx.restore();
-  ctx.rotate(velocity.heading());
+  ctx.rotate(fish.drawHeading);
   ctx.scale(size, size);
   ctx.save();
   ctx.translate(-24, 0);
-  ctx.rotate(0.38 * Math.sin(pattern + tick * 0.15));
+  ctx.rotate(0.16 * Math.sin(fish.tailPhase));
   ctx.fillStyle = base === pearl ? "#bea98b" : base;
   ctx.globalAlpha = 0.63;
   ctx.fill(tail);
@@ -136,7 +148,7 @@ export function randomSource(seed) {
     return seed / 4294967296;
   };
 }
-function rings(ctx, x, y, r, blue) {
+function rings(ctx, x, y, r) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(1, 0.84);
@@ -144,7 +156,7 @@ function rings(ctx, x, y, r, blue) {
     ctx.beginPath();
     ctx.arc(0, 0, r * k, i * 1.3, i * 1.3 + (i % 2 ? 4.2 : 6.25));
     ctx.lineWidth = i === 0 ? 1.3 : 0.85;
-    ctx.strokeStyle = blue ? "#c4f3ec36" : "#70867342";
+    ctx.strokeStyle = "#70867342";
     ctx.stroke();
   }
   ctx.restore();
@@ -254,7 +266,6 @@ export function paintPond(p, obstacles, blue = false) {
   leaves.canvas.style.height = h + "px";
   leaves.scale(density, density);
   for (const { x, y, seed, r } of obstacles) {
-    rings(ctx, x, y, r * 1.26, blue);
     leaf(leaves, x, y, r, seed, false, rand);
     if (seed < 4) {
       leaf(leaves, x + r * 0.98, y - r * 0.63, r * 0.63, seed + 3, true, rand);

@@ -77,13 +77,13 @@ export default class Boid {
       : 0;
   }
 
-  draw(tick) {
+  draw(seconds) {
     drawFish(
       this,
       !this.musicPlayer,
       options.showClusters,
       options.showOrbs,
-      tick
+      seconds
     );
   }
 

@@ -22,6 +22,7 @@ let running = guided,
   mode = "BROWSER",
   loading = false;
 let timeout;
+let showAudioPrompt = false;
 function notice(text) {
   clearTimeout(timeout);
   $("message").textContent = text;
@@ -30,7 +31,7 @@ function notice(text) {
 
 function updatePlayback() {
   $("verse").hidden = !running && !guided;
-  $("listen").hidden = !awaitingAudio();
+  $("listen").hidden = !showAudioPrompt || !awaitingAudio();
   document.documentElement.classList.toggle("paused", !running && guided);
   $("play").disabled = loading;
   $("play").classList.toggle("running", running);
@@ -77,19 +78,38 @@ function awaitingAudio() {
 
 // A blocked resume() may stay pending until the first user gesture.
 // Keep the poem running and respect any subsequent choice of Off or MIDI.
-function startGuidedAudio(canvas) {
-  const enable = () => {
-    if (awaitingAudio()) play("BROWSER");
-  };
+function startGuidedAudio() {
   $("listen").prepend(
     document.querySelector('label[for="volume"] svg').cloneNode(true)
   );
-  $("listen").onclick = enable;
-  canvas.addEventListener("click", enable);
+
+  // Fetch and decode samples even while the browser waits for user activation.
+  player.prepareInstruments().catch((error) => notice(error.message));
+  const enable = () => {
+    if (awaitingAudio()) play("BROWSER");
+  };
   startAudio().then(enable, () => {
-    // Browsers that reject autoplay can still resume on a tap.
-    updatePlayback();
+    // A user gesture can resume audio if autoplay was rejected.
   });
+  setTimeout(() => {
+    showAudioPrompt = true;
+    updatePlayback();
+  }, 400);
+
+  // Resume synchronously within a gesture, without overriding playback controls.
+  function unlock(event) {
+    if (event.target.closest("[data-mode], #play") || event.key === "p") return;
+    enable();
+  }
+  document.addEventListener("click", unlock, true);
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (!event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey)
+        unlock(event);
+    },
+    true
+  );
 }
 function toggle() {
   if (loading) return;
@@ -245,7 +265,7 @@ new p5((p) => {
     const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
     canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
     wireControls();
-    if (guided) startGuidedAudio(canvas);
+    if (guided) startGuidedAudio();
     const pads = guided
       ? [
           [0.15, 0.19, 2.4],
@@ -353,6 +373,7 @@ new p5((p) => {
   }
   p.draw = () => {
     p.clear();
+    const seconds = running ? Math.min(p.deltaTime, 50) / 1000 : 0;
     let heading = 0;
     if (running) {
       tick++;
@@ -366,7 +387,7 @@ new p5((p) => {
         b.iterate(tick);
         if (b instanceof Flocker) b.playMusic(tick);
       }
-      b.draw(tick);
+      b.draw(seconds);
       heading += p.degrees(b.velocity.heading());
     }
     heading /= flock.length || 1;

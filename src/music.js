@@ -83,6 +83,29 @@ export class MusicPlayer {
     this.master?.gain.linearRampTo(this.fade, 0.05);
   }
 
+  async prepareInstruments() {
+    if (!this.convolver) {
+      // Route both the dry samples and their reverb through the same fade.
+      if (this.guided) this.master = new Tone.Gain(this.fade).toDestination();
+      const output = this.master ?? Tone.getDestination();
+      this.convolver = new Tone.Convolver(impulse).connect(output);
+      this.browserInstrument = {
+        tuba: new TubaMp3(),
+        frenchHorn: new FrenchHornMp3(),
+        flute: new FluteMp3(),
+        xylophone: new XylophoneMp3(),
+      };
+      for (const instrument of Object.values(this.browserInstrument)) {
+        instrument.release = 1;
+        instrument.connect(output);
+        instrument.connect(this.convolver);
+      }
+    }
+    await Tone.loaded();
+    if (Object.values(this.browserInstrument).some((i) => !i.loaded))
+      throw Error("Couldn't load the orchestra. Reload to try again.");
+  }
+
   async switchMode(mode) {
     if (mode === "MIDI") {
       if (!navigator.requestMIDIAccess)
@@ -94,26 +117,7 @@ export class MusicPlayer {
     }
     if (mode === "BROWSER") {
       await Tone.start();
-      if (!this.convolver) {
-        // Route both the dry samples and their reverb through the same fade.
-        if (this.guided) this.master = new Tone.Gain(this.fade).toDestination();
-        const output = this.master ?? Tone.getDestination();
-        this.convolver = new Tone.Convolver(impulse).connect(output);
-        this.browserInstrument = {
-          tuba: new TubaMp3(),
-          frenchHorn: new FrenchHornMp3(),
-          flute: new FluteMp3(),
-          xylophone: new XylophoneMp3(),
-        };
-        for (const instrument of Object.values(this.browserInstrument)) {
-          instrument.release = 1;
-          instrument.connect(output);
-          instrument.connect(this.convolver);
-        }
-      }
-      await Tone.loaded();
-      if (Object.values(this.browserInstrument).some((i) => !i.loaded))
-        throw Error("Couldn't load the orchestra. Reload to try again.");
+      await this.prepareInstruments();
     }
     this.mode = mode;
   }
