@@ -60,7 +60,7 @@ We rarely hear nature in the techno-static of our digital society. Regretfully, 
 
 ![The four-line opening poem fades in among orange fish and green lily pads in a blue pond](docs/2023-opening.png)
 
-*The opening of Emusence, recreated with the 2023 renderer.*
+*The opening poem in Emusence (2023).*
 
 ## 2 Technical overview
 
