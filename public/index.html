@@ -23,6 +23,31 @@
       <h1>Emusence</h1>
     </header>
     <nav>
+      <button
+        id="clock"
+        aria-expanded="false"
+        aria-controls="light"
+        title="Change time of day"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M2 17h20M6 21h12M6 17a6 6 0 0 1 12 0M12 2v4M3 8l2 2M21 8l-2 2"
+          />
+        </svg>
+        <time>5:36 PM</time>
+      </button>
+      <section id="light" hidden>
+        <div>
+          <label for="hour">Time of day</label
+          ><button id="now" type="button">Now</button>
+        </div>
+        <input id="hour" type="range" min="0" max="1439" value="1056" />
+        <div>
+          <button data-hour="6">Dawn</button><button data-hour="12">Noon</button
+          ><button data-hour="17.6">Dusk</button
+          ><button data-hour="22">Night</button>
+        </div>
+      </section>
       <button id="info" aria-label="About Emusence" title="About Emusence">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="10" />
@@ -173,7 +198,13 @@
     </div>
     <div id="message" role="status"></div>
     <div id="verse"></div>
-    <button id="listen" hidden>Enable sound</button>
+    <button id="sound" aria-label="Mute" title="Mute">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M11 4 5 9H2v6h3l6 5Z" />
+        <path class="on" d="M15 8q4 4 0 8M18 5q7 7 0 14" />
+        <path class="off" d="m16 9 6 6m0-6-6 6" />
+      </svg>
+    </button>
     <dialog>
       <form method="dialog">
         <button aria-label="Close">
@@ -195,10 +226,13 @@
         flutes. Larger schools bring in French horns and tubas. As the school
         turns, the key shifts around the circle of fifths.
       </p>
+      <p class="tips">
+        Drag to stir the water. Use the clock to change the light.
+      </p>
       <p>
-        Place lily pads to split a school and steer predators. Watch the orbs
-        light up as notes play. Choose MIDI to send the four voices to your
-        first connected output.
+        Tap to place lily pads and steer predators. Watch the orbs light up as
+        notes play. Choose MIDI to send the four voices to your first connected
+        output.
       </p>
       <p>
         <kbd>P</kbd> Play / pause &nbsp; <kbd>C</kbd> Regroup &nbsp;

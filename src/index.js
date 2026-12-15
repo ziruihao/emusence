@@ -1,3 +1,4 @@
+import { makeWater } from "./water";
 import Flocker from "./flocker";
 import Predator from "./predator";
 import { MusicPlayer } from "./music";
@@ -22,7 +23,8 @@ let running = guided,
   mode = "BROWSER",
   loading = false;
 let timeout;
-let showAudioPrompt = false;
+let water;
+let lastOutput = "BROWSER";
 function notice(text) {
   clearTimeout(timeout);
   $("message").textContent = text;
@@ -31,9 +33,15 @@ function notice(text) {
 
 function updatePlayback() {
   $("verse").hidden = !running && !guided;
-  $("listen").hidden = !showAudioPrompt || !awaitingAudio();
+  const muted = mode === "NONE";
+  if (!muted) lastOutput = mode;
+  $("sound").classList.toggle("muted", muted);
+  $("sound").disabled = loading;
+  $("sound").title = muted ? "Unmute" : "Mute";
+  $("sound").setAttribute("aria-label", $("sound").title);
   document.documentElement.classList.toggle("paused", !running && guided);
   $("play").disabled = loading;
+  $("play").title = running ? "Pause" : "Play";
   $("play").classList.toggle("running", running);
   $("play").querySelector("span").textContent = loading
     ? "Loading…"
@@ -79,10 +87,6 @@ function awaitingAudio() {
 // A blocked resume() may stay pending until the first user gesture.
 // Keep the poem running and respect any subsequent choice of Off or MIDI.
 function startGuidedAudio() {
-  $("listen").prepend(
-    document.querySelector('label[for="volume"] svg').cloneNode(true)
-  );
-
   // Fetch and decode samples even while the browser waits for user activation.
   player.prepareInstruments().catch((error) => notice(error.message));
   const enable = () => {
@@ -91,16 +95,13 @@ function startGuidedAudio() {
   startAudio().then(enable, () => {
     // A user gesture can resume audio if autoplay was rejected.
   });
-  setTimeout(() => {
-    showAudioPrompt = true;
-    updatePlayback();
-  }, 400);
-
   // Resume synchronously within a gesture, without overriding playback controls.
   function unlock(event) {
-    if (event.target.closest("[data-mode], #play") || event.key === "p") return;
+    if (event.target.closest("[data-mode], #play, #sound") || event.key === "p")
+      return;
     enable();
   }
+  document.addEventListener("pointerdown", unlock, true);
   document.addEventListener("click", unlock, true);
   document.addEventListener(
     "keydown",
@@ -132,6 +133,57 @@ function recluster() {
   scanner().forEach((c, i) => flock[i].setCluster(c));
   clusters = scanner.getClusters();
 }
+function wireGuidedControls(fold) {
+  $("fold").title = "Controls";
+  $("sound").onclick = () => {
+    const next = mode === "NONE" ? lastOutput : "NONE";
+    document.querySelector('[data-mode="' + next + '"]').click();
+  };
+  const light = $("light"),
+    hour = $("hour");
+  const showLight = (open) => {
+    light.hidden = !open;
+    $("clock").setAttribute("aria-expanded", open);
+  };
+  $("clock").onclick = () => showLight(light.hidden);
+  function setHour(minutes) {
+    hour.value = minutes;
+    const date = new Date(2000, 0, 1, 0, Number(hour.value));
+    const label = date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    $("clock").querySelector("time").textContent = label;
+    $("clock").setAttribute("aria-label", "Change time of day, " + label);
+    hour.setAttribute("aria-valuetext", label);
+    const sun = Math.cos(((hour.value / 60 - 12) * Math.PI) / 12);
+    document.body.style.setProperty(
+      "--daylight",
+      0.56 + 0.44 * Math.min(1, Math.max(0, (sun + 0.3) * 2))
+    );
+  }
+  hour.oninput = () => setHour(hour.value);
+  $("now").onclick = () => {
+    const date = new Date();
+    setHour(date.getHours() * 60 + date.getMinutes());
+  };
+  light.querySelectorAll("[data-hour]").forEach((button) => {
+    button.onclick = () => setHour(button.dataset.hour * 60);
+  });
+  setHour(hour.value);
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest("#clock,#light")) showLight(false);
+    if (!e.target.closest("#panel")) fold(true);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!light.hidden) $("clock").focus();
+    if (!$("controls").hidden) $("fold").focus();
+    showLight(false);
+    fold(true);
+  });
+}
+
 function wireControls() {
   for (const input of Object.values(UI)) {
     const update = () => {
@@ -164,6 +216,7 @@ function wireControls() {
   fold(guided || compact.matches);
   compact.onchange = (e) => fold(guided || e.matches);
   $("fold").onclick = () => fold(!$("controls").hidden);
+  if (guided) wireGuidedControls(fold);
   const dialog = document.querySelector("dialog");
   $("info").onclick = () => dialog.showModal();
   $("expand").hidden = !document.fullscreenEnabled;
@@ -259,18 +312,31 @@ new p5((p) => {
     const pond = document.createElement("canvas");
     pond.id = "pond";
     document.body.prepend(pond);
+    if (guided) {
+      const surface = document.createElement("canvas");
+      surface.id = "surface";
+      surface.setAttribute("aria-hidden", "true");
+      pond.after(surface);
+    }
     const leaves = document.createElement("canvas");
     leaves.id = "leaves";
     document.body.append(leaves);
     const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
     canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
+    if (guided) {
+      water = makeWater($("surface"), canvas);
+      UI.population.value = Math.min(
+        84,
+        Math.max(32, Math.round((p.width * p.height) / 18000))
+      );
+    }
     wireControls();
     if (guided) startGuidedAudio();
     const pads = guided
       ? [
-          [0.15, 0.19, 2.4],
-          [0.83, 0.73, 1.1],
-          [0.22, 0.87, 3.6],
+          [0.095, p.width < 700 ? 0.235 : 0.37, 2.4],
+          [0.87, p.width < 700 ? 0.78 : 0.71, 1.1],
+          [0.25, 0.82, 3.6],
         ]
       : [
           [0.38, 0.28, 2.4],
@@ -287,7 +353,7 @@ new p5((p) => {
     }
     repaint();
     if (guided) {
-      for (let i = 0; i < 12; i++) addFish();
+      for (let i = 0; i < 16; i++) addFish();
       recluster();
     } else syncPopulation();
     UI.population.oninput = syncPopulation;
@@ -311,10 +377,58 @@ new p5((p) => {
       obstacles.length = 0;
       repaint();
     };
-    canvas.onpointermove = (e) =>
-      (hover = e.pointerType === "mouse" ? [e.clientX, e.clientY] : null);
-    canvas.onpointerleave = () => (hover = null);
+    let start,
+      last,
+      dragged = false;
+    const cursor = document.createElement("div");
+    cursor.id = "ripple-cursor";
+    if (guided) {
+      cursor.hidden = true;
+      document.body.append(cursor);
+      canvas.onpointerdown = (e) => {
+        if (!e.isPrimary) return;
+        start = last = [e.clientX, e.clientY];
+        dragged = false;
+        canvas.setPointerCapture(e.pointerId);
+        cursor.classList.add("pressed");
+        water?.drop(...start, 2.8);
+      };
+      canvas.onpointerup = canvas.onpointercancel = () => {
+        start = null;
+        cursor.classList.remove("pressed");
+      };
+    }
+    canvas.onpointermove = (e) => {
+      if (!e.isPrimary) return;
+      const x = e.clientX,
+        y = e.clientY;
+      if (start && Math.hypot(x - start[0], y - start[1]) > 7) dragged = true;
+      if (guided) {
+        cursor.hidden = e.pointerType !== "mouse";
+        cursor.style.transform = "translate(" + x + "px," + y + "px)";
+        if (start && last) {
+          const steps = Math.min(
+            16,
+            Math.ceil(Math.hypot(x - last[0], y - last[1]) / 9)
+          );
+          for (let i = 1; i <= steps; i++) {
+            water?.drop(
+              last[0] + ((x - last[0]) * i) / steps,
+              last[1] + ((y - last[1]) * i) / steps,
+              0.7
+            );
+          }
+        } else water?.drop(x, y, 0.105);
+        last = [x, y];
+      }
+      hover = e.pointerType === "mouse" ? [x, y] : null;
+    };
+    canvas.onpointerleave = () => {
+      hover = null;
+      cursor.hidden = true;
+    };
     canvas.onclick = (e) => {
+      if (dragged) return;
       const x = e.clientX,
         y = e.clientY;
       for (const b of flock) if (b instanceof Predator) b.setWaypoint(x, y);
@@ -335,6 +449,7 @@ new p5((p) => {
       obj.y *= sy;
     }
     for (const o of obstacles) o.r = Math.min(54, p.windowWidth * 0.061);
+    water?.resize();
     p.resizeCanvas(p.windowWidth, p.windowHeight);
     repaint();
     recluster();
@@ -371,9 +486,18 @@ new p5((p) => {
       }
     }
   }
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let hour = Number($("hour").value) / 60;
   p.draw = () => {
     p.clear();
-    const seconds = running ? Math.min(p.deltaTime, 50) / 1000 : 0;
+    const targetHour = Number($("hour").value) / 60;
+    const hourDelta = ((targetHour - hour + 36) % 24) - 12;
+    const ease =
+      reducedMotion.matches || !running || Math.abs(hourDelta) < 0.01
+        ? 1
+        : 1 - Math.exp(-p.deltaTime / 240);
+    hour = (hour + hourDelta * ease + 24) % 24;
+    const seconds = running ? Math.min(p.deltaTime, 95) / 1000 : 0;
     let heading = 0;
     if (running) {
       tick++;
@@ -381,15 +505,34 @@ new p5((p) => {
       if (guided && tick % 10 === 0 && fishCount < UI.population.value)
         addFish();
     }
+    const opening =
+      guided && document.documentElement.classList.contains("opening");
+    const verseCenter =
+      p.width < 700
+        ? p.width * 0.5
+        : Math.min(p.width - 550, p.width * 0.5) + 200;
     for (const b of flock) {
       if (running) {
         b.fly(flock, obstacles);
         b.iterate(tick);
-        if (b instanceof Flocker) b.playMusic(tick);
+        if (b instanceof Flocker) {
+          const wasPlaying = b.playingMusic;
+          b.playMusic(tick);
+          if (!wasPlaying && b.playingMusic && options.showOrbs)
+            water?.drop(b.position.x, b.position.y, 0.85);
+        }
+      }
+      if (opening) {
+        const dx = (b.position.x - verseCenter) / 330;
+        const dy = (b.position.y - (p.height / 3 + 90)) / 160;
+        b.verseOpacity = 0.12 + 0.88 * Math.min(1, dx * dx + dy * dy);
+      } else {
+        b.verseOpacity = Math.min(1, (b.verseOpacity ?? 1) + seconds * 0.6);
       }
       b.draw(seconds);
       heading += p.degrees(b.velocity.heading());
     }
+    water?.render(seconds, hour);
     heading /= flock.length || 1;
     if (running && tick % 10 === 0) recluster();
     if (running && tick % 60 === 0 && flock.length)
@@ -401,7 +544,7 @@ new p5((p) => {
       document.querySelector("#key span").textContent =
         player.currentKey + " Major";
     }
-    if (hover && !document.documentElement.classList.contains("opening")) {
+    if (hover && !guided) {
       p.noFill();
       p.stroke(78, 98, 67, 90);
       p.strokeWeight(1);

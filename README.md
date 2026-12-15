@@ -18,17 +18,21 @@ npm start
 
 Open [localhost on port 4817](http://localhost:4817). The guided pond and poem start automatically. Choose **Off** for a silent simulation or **MIDI** for the first available MIDI output. Web MIDI requires a compatible browser and localhost or HTTPS.
 
-Click or tap the water to place a lily pad and direct predators toward it. The red needle tracks the school's heading and the dark needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
+In the guided pond, drag across the surface to stir the reflection. Select the clock to scrub through a day, choose a lighting preset, or select **Now** for your local time. The pond opens at dusk. Each note sends a ripple through the water while **Note orbs** is on.
+
+Click or tap the water to place a lily pad and direct predators toward it. On the guided pond’s dial, the amber needle tracks the school's heading and the ivory needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
 
 ## Versions
 
 | URL | Opening |
 | --- | --- |
-| [2026 guided (default)](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or select **Enable sound** to start the crescendo. The controls appear after the poem. |
+| [2026 guided (default)](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or press a key to start the crescendo. Playback and orchestra controls appear after the poem. |
 | [2026 zero-shot](http://localhost:4817/?version=2026-0-shot) | The illustrated pond waits for **Play music**. |
 | [2023](http://localhost:4817/?version=2023) | The original sketch from commit `e392766` starts on click. |
 
 These links use the local development server. The same query parameters work on the deployed site. The 2023 build shares the unchanged clustering library, audio assets, and typeface with the main build.
+
+The guided version uses WebGL 2 for reflection and refraction. Without WebGL, a 2D canvas applies the same wave simulation to a still of the pond. The lighting and interactions draw inspiration from [Water by Oscar Dumlao](https://oscardumlao.com/water).
 
 ## Cloudflare Pages
 

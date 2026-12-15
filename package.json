@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/*.test.mjs",
     "start": "python3 -m http.server 4817 --directory dist/",
     "build": "webpack",
     "format": "prettier --write \"src/**/*.js\""

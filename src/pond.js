@@ -46,6 +46,7 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
   const { p, position, velocity, pattern } = fish;
   // Ease through the shortest turn, including across the -π/π boundary.
   // Keep the simulation heading untouched for flocking and pitch changes.
+  const submerged = p.canvas.classList.contains("submerged");
   const target = velocity.heading();
   fish.drawHeading ??= target;
   const delta = target - fish.drawHeading;
@@ -66,6 +67,8 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
     : coats[pattern % coats.length];
   ctx.save();
   ctx.translate(position.x, position.y);
+  const opacity = fish.verseOpacity ?? 1;
+  ctx.globalAlpha = opacity;
   if (orbs && !predator) {
     fish.orbOpacity = p.lerp(
       fish.orbOpacity || 0,
@@ -73,14 +76,21 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
       0.09
     );
     if (fish.orbOpacity > 0.015) {
-      ctx.globalAlpha = fish.orbOpacity;
+      ctx.globalAlpha = fish.orbOpacity * opacity;
       const r = 30 + fish.getNeighbors() / 2;
-      dot(ctx, 0, 0, r, "#ffffff96");
-      ctx.strokeStyle = "#cd924c";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      dot(ctx, 0, 0, r * 0.82, "#ffffff75");
-      ctx.globalAlpha = 1;
+      if (fish.musicPlayer?.guided) {
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
+        glow.addColorStop(0, "#ffeda9af");
+        glow.addColorStop(1, "#ffd37f00");
+        dot(ctx, 0, 0, r * 1.5, glow);
+      } else {
+        dot(ctx, 0, 0, r, "#ffffff96");
+        ctx.strokeStyle = "#cd924c";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        dot(ctx, 0, 0, r * 0.82, "#ffffff75");
+      }
+      ctx.globalAlpha = opacity;
     }
   }
   const size =
@@ -90,7 +100,7 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
   ctx.translate(5 * size, 10 * size);
   ctx.rotate(fish.drawHeading);
   ctx.scale(size, size);
-  ctx.fillStyle = "#50482720";
+  ctx.fillStyle = submerged ? "#061c25a8" : "#50482720";
   ctx.fill(body);
   ctx.restore();
   ctx.rotate(fish.drawHeading);
@@ -99,15 +109,15 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
   ctx.translate(-24, 0);
   ctx.rotate(0.16 * Math.sin(fish.tailPhase));
   ctx.fillStyle = base === pearl ? "#bea98b" : base;
-  ctx.globalAlpha = 0.63;
+  ctx.globalAlpha = 0.63 * opacity;
   ctx.fill(tail);
   ctx.restore();
   for (const side of [-1, 1]) {
     ctx.scale(1, side);
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.55 * opacity;
     ctx.fillStyle = base === pearl ? "#ba9d7d" : base;
     ctx.fill(fin);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = opacity;
   }
   ctx.fillStyle = base;
   ctx.fill(body);
@@ -129,6 +139,15 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
   }
   dot(ctx, 14, 0, 4, spot);
   if (pattern % 4 === 1) dot(ctx, 3, 4, 3, pearl);
+  if (submerged) {
+    const shade = ctx.createLinearGradient(0, -7, 0, 7);
+    shade.addColorStop(0, "#fff2cc13");
+    shade.addColorStop(0.35, "#fff7cf35");
+    shade.addColorStop(0.58, "#ffd58200");
+    shade.addColorStop(1, "#29161a85");
+    ctx.fillStyle = shade;
+    ctx.fill(body);
+  }
   ctx.restore();
   ctx.strokeStyle = "#ffffff57";
   ctx.lineWidth = 1.3;
