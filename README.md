@@ -2,7 +2,7 @@
 
 *Emergence of the muses.*
 
-[[Web demo](https://emusence.onrender.com)] and [[GitHub](https://github.com/ziruihao/emusence)]
+[[Web demo](https://emusence.net)] and [[GitHub](https://github.com/ziruihao/emusence)]
 
 ![Emusence koi pond with orchestral controls](docs/pond.jpg)
 
@@ -16,18 +16,18 @@ npm run build
 npm start
 ```
 
-Open [localhost on port 4817](http://localhost:4817). The guided pond and poem start automatically. Choose **Off** for a silent simulation or **MIDI** for the first available MIDI output. Web MIDI requires a compatible browser and localhost or HTTPS.
+Open [localhost on port 4817](http://localhost:4817). The overhead pond and poem start automatically. Choose **Off** for a silent simulation or **MIDI** for the first available MIDI output. Web MIDI requires a compatible browser and localhost or HTTPS.
 
-In the guided pond, drag across the surface to stir the reflection. Select the clock to scrub through a day, choose a lighting preset, or select **Now** for your local time. The pond opens at dusk. Each note sends a ripple through the water while **Note orbs** is on.
+Drag across the surface to stir the reflection. Select the clock to scrub through a day, choose a lighting preset, or select **Now** for your local time. The pond opens at noon. Each note sends a ripple through the water while **Note orbs** is on.
 
-Click or tap the water to place a lily pad and direct predators toward it. On the guided pond’s dial, the amber needle tracks the school's heading and the ivory needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
+Click or tap the water to place a river stone and direct predators toward it. On the dial, the amber needle tracks the school's heading and the ivory needle tracks the key. Use **P** to play or pause, **C** to recalculate clusters, and **X** to release current notes.
 
 ## Versions
 
 | URL | Opening |
 | --- | --- |
-| [2026 guided (default)](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or press a key to start the crescendo. Playback and orchestra controls appear after the poem. |
-| [Overhead 2D](http://localhost:4817/?version=2d) | The overhead pond opens at noon. Tap to place large river stones and drag to stir the water. |
+| [Overhead 2D (default)](http://localhost:4817/?version=2d) | The overhead pond opens at noon. Tap to place large river stones and drag to stir the water. |
+| [2026 guided](http://localhost:4817/?version=2026-guided) | The orchestra fades in over the four lines of the poem. If autoplay is blocked, tap the pond or press a key to start the crescendo. Playback and orchestra controls appear after the poem. |
 | [Perspective 3D](http://localhost:4817/?version=3d) | Open the clock to tilt the camera from 0° to 48°. The koi swim at different depths above a textured bed. Requires WebGL 2 and falls back to the overhead view. |
 | [2026 zero-shot](http://localhost:4817/?version=2026-0-shot) | The illustrated pond waits for **Play music**. |
 | [2023](http://localhost:4817/?version=2023) | The original sketch from commit `e392766` starts on click. |

@@ -6,12 +6,14 @@
     <title>Emusence — A generative orchestra</title>
     <link rel="icon" href="mark.svg" />
     <script>
-      const version = new URLSearchParams(location.search).get("version");
+      const version =
+        new URLSearchParams(location.search).get("version")?.toLowerCase() || "2d";
+      document.documentElement.dataset.version = version;
       const original = version === "2023";
       if (!original && version !== "2026-0-shot") {
         document.documentElement.classList.add("guided", "opening");
       }
-      if (version?.toLowerCase() === "2d") {
+      if (version === "2d") {
         document.documentElement.classList.add("overhead");
       }
       const stylesheet = document.createElement("link");

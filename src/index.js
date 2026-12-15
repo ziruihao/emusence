@@ -250,7 +250,7 @@ function wireControls() {
   });
 }
 
-const view = new URLSearchParams(location.search).get("version")?.toLowerCase();
+const view = document.documentElement.dataset.version;
 const rocks = view === "2d";
 function rockRadius(width, seed) {
   return Math.min(78, width * 0.094) * (0.81 + 0.22 * Math.sin(seed * 4));
