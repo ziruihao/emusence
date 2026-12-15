@@ -1,7 +1,10 @@
 // A shallow wave tank in CSS pixels. The two time slices approximate the wave
 // equation at 60 Hz, independently of the display's refresh rate.
 export class Waves {
-  constructor(width, height) {
+  constructor(width, height, isotropic = false) {
+    // Only the original screen-space tank bakes in foreshortening.
+    this.kx = isotropic ? 0.32 : 0.43;
+    this.ky = isotropic ? 0.32 : 0.21;
     this.width = width;
     this.height = height;
     this.cell = Math.max(3, width / 420, height / 320);
@@ -43,8 +46,8 @@ export class Waves {
       for (let y = 1; y < h - 1; y++) {
         for (let i = y * w + 1; i < (y + 1) * w - 1; i++) {
           const laplace =
-            (a[i - 1] + a[i + 1] - 2 * a[i]) * 0.43 +
-            (a[i - w] + a[i + w] - 2 * a[i]) * 0.21;
+            (a[i - 1] + a[i + 1] - 2 * a[i]) * this.kx +
+            (a[i - w] + a[i + w] - 2 * a[i]) * this.ky;
           b[i] = a[i] + (a[i] - b[i]) * 0.966 + laplace;
           pixels[2 * i] = Math.max(
             0,

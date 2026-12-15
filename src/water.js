@@ -15,6 +15,7 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D normals, sky, gravel, waves, koi, pads;
 uniform vec2 pixel;
+uniform bool overhead;
 uniform float t, aspect, hour;
 void main(){
   float altitude = cos((hour-12.)*.261799);
@@ -25,6 +26,7 @@ void main(){
   float dx = (uv.x-sunX)*aspect;
   // Foreshortening packs the wavelets together in the distance.
   vec2 p = vec2((uv.x-.5)*aspect, y*4.35) / (.62+y*.72);
+  if (overhead) p = vec2(uv.x*aspect,y)*2.2;
   vec3 a = texture(normals,p*.46 + vec2(.018,-.014)*t).rgb-.5;
   vec3 b = texture(normals,p*vec2(1.16,1.48) + vec2(-.024,.019)*t).rgb-.5;
   vec3 c = texture(normals,p*vec2(.18,.23) + vec2(-.008,-.012)*t).rgb-.5;
@@ -44,6 +46,7 @@ void main(){
   // The bottom moves only a fraction of the reflected sky's displacement.
   float scale = ${plane.distance}+y*${plane.recession};
   vec2 bed = vec2((uv.x-.5)*aspect,y*${plane.tilt})/scale;
+  if (overhead) bed = vec2(uv.x*aspect,y);
   vec3 stones = texture(gravel,bed + slope*.016).rgb;
   float light = .87+.14*scene.b+.12*c.z+.11*a.z;
   float caustics = max(0.,1.-abs(a.z+b.z*.65+c.z*.38)*8.);
@@ -51,6 +54,7 @@ void main(){
   vec3 deep = mix(vec3(.012,.074,.106),vec3(.026,.265,.268),day);
   vec3 bottom = deep*light + stones*vec3(.39,.39,.29)*(.25+.85*day);
   float shallow = smoothstep(.32,1.,y+.27*scene.b-.055);
+  if (overhead) shallow = .85;
   bottom = mix(deep,bottom,.35+.65*shallow);
   // Convert the same deflection used by the gravel back into screen
   // coordinates at the fish's depth, partway down to the lakebed.
@@ -58,6 +62,7 @@ void main(){
   float dy = slope.y*scale*scale/(${plane.distance}*${plane.tilt});
   float du = slope.x*scale/aspect + (uv.x-.5)*${plane.recession}*dy/scale;
   vec2 fishUV = uv + vec2(du,dy)*(.016*depth);
+  if (overhead) fishUV = uv+slope*vec2(1./aspect,1.)*(.016*depth);
   // Filter premultiplied color and coverage together to soften fins.
   vec2 blur = vec2(1./aspect,1.)*(.00026+.001*depth);
   vec4 fish = texture(koi,fishUV)*.5
@@ -69,10 +74,12 @@ void main(){
   litFish += deep*(1.-transmission)*fish.a;
   bottom = mix(bottom,bottom*(1.-fish.a)+litFish,.92);
   float fresnel = clamp(1.04-y*1.25+slope.y*.25,.06,.97);
+  if (overhead) fresnel = .36+slope.y*.25;
   vec3 water = mix(bottom,mirror,.36*fresnel*(1.-.45*fish.a));
   // Narrow specular facets sit over the broader column of scattered light.
   float sunY = .22 + .32*abs(altitude);
   vec2 ray = vec2(dx, (y-sunY)*.50);
+  if (overhead) ray.y = y-sunY;
   vec2 glint = ray + slope*vec2(.82,.86);
   float beam = exp(-abs(dx)*13.-abs(ray.y)*6.);
   float flash = exp(-dot(glint,glint)*590.);
@@ -133,13 +140,13 @@ function program(gl) {
   return result;
 }
 
-export function makeWater(canvas, fishCanvas, leaves) {
+export function makeWater(canvas, fishCanvas, leaves, overhead = false) {
   const gl = canvas.getContext("webgl2", {
     antialias: false,
     depth: false,
     alpha: false,
   });
-  if (!gl) return softwareWater(canvas, fishCanvas, leaves);
+  if (!gl) return softwareWater(canvas, fishCanvas, leaves, overhead);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let budget = 1650000,
     slow = 0;
@@ -156,7 +163,7 @@ export function makeWater(canvas, fishCanvas, leaves) {
     canvas.height = Math.round(h * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (tank?.width !== w || tank?.height !== h) {
-      tank = new Waves(w, h);
+      tank = new Waves(w, h, overhead);
     }
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.activeTexture(gl.TEXTURE3);
@@ -174,6 +181,7 @@ export function makeWater(canvas, fishCanvas, leaves) {
   }
   async function init() {
     const shader = program(gl);
+    gl.uniform1i(gl.getUniformLocation(shader, "overhead"), overhead);
     locations = ["t", "aspect", "hour", "pixel"].map((key) =>
       gl.getUniformLocation(shader, key)
     );
@@ -219,7 +227,7 @@ export function makeWater(canvas, fishCanvas, leaves) {
       const replacement = canvas.cloneNode(false);
       replacement.hidden = false;
       canvas.replaceWith(replacement);
-      fallback = softwareWater(replacement, fishCanvas, leaves);
+      fallback = softwareWater(replacement, fishCanvas, leaves, overhead);
     });
   }
   canvas.addEventListener("webglcontextlost", (e) => {
@@ -306,7 +314,7 @@ export function makeWater(canvas, fishCanvas, leaves) {
 }
 // Software path for devices without WebGL. Refract a still of the same
 // sunset using the live wave normals instead of redrawing the whole sky.
-function softwareWater(canvas, fishCanvas, leaves) {
+function softwareWater(canvas, fishCanvas, leaves, overhead) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const still = new Image();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -318,31 +326,39 @@ function softwareWater(canvas, fishCanvas, leaves) {
   function resize() {
     const w = innerWidth,
       h = innerHeight;
-    tank = new Waves(w, h);
+    tank = new Waves(w, h, overhead);
     const scale = Math.min(1, Math.sqrt(650000 / (w * h)));
     canvas.width = Math.ceil(w * scale);
     canvas.height = Math.ceil(h * scale);
     if (!still.naturalWidth) return;
-    // Preserve the column of sunlight in the left third on phones.
-    const crop = Math.min(still.width, (still.height * w) / h);
-    ctx.drawImage(
-      still,
-      (still.width - crop) * 0.31,
-      0,
-      crop,
-      still.height,
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
+    if (overhead) {
+      const tile = Math.max(canvas.height, canvas.width * 0.6);
+      for (let x = 0; x < canvas.width; x += tile)
+        ctx.drawImage(still, x, 0, tile, tile);
+      ctx.fillStyle = "#0045549c";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      // Preserve the column of sunlight in the left third on phones.
+      const crop = Math.min(still.width, (still.height * w) / h);
+      ctx.drawImage(
+        still,
+        (still.width - crop) * 0.31,
+        0,
+        crop,
+        still.height,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+    }
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
     bed = pixels;
     fishCanvas.classList.add("submerged");
     frame = ctx.createImageData(canvas.width, canvas.height);
   }
   still.onload = resize;
-  still.src = "shallows.jpg";
+  still.src = overhead ? "gravel.webp" : "shallows.jpg";
   resize();
   return {
     resize,

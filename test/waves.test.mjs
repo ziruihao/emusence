@@ -31,3 +31,14 @@ test("a touch at the corner cannot wrap into the opposite edge", () => {
   assert(tank.pixels.some((value) => value !== 128));
   assert(tank.pixels.slice(-tank.w * 2).every((value) => value === 128));
 });
+
+test("top-down and world-space ripples travel equally along both axes", () => {
+  const tank = new Waves(180, 180, true);
+  tank.drop(90, 90, 2);
+  for (let i = 0; i < 12; i++) tank.advance(1 / 60);
+  for (let i = 1; i <= 12; i++) {
+    const right = tank.current[30 * tank.w + 30 + i];
+    const down = tank.current[(30 + i) * tank.w + 30];
+    assert.ok(Math.abs(right - down) < 1e-6);
+  }
+});

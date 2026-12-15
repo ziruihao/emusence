@@ -638,6 +638,10 @@ a {
   margin-left: auto;
   color: var(--red);
 }
+#light .camera {
+  margin-top: 14px;
+  white-space: nowrap;
+}
 #light #hour {
   background: linear-gradient(
       90deg,
@@ -905,9 +909,10 @@ a {
   content: "";
   position: absolute;
   left: -17px;
-  top: -7px;
+  top: -17px;
   width: 32px;
-  height: 12px;
+  height: 32px;
+  transform: scaleY(var(--cursor-ratio, 0.41));
   border: 1px solid #fff9ebbd;
   border-radius: 50%;
   box-shadow: 0 1px 5px #00151e26;

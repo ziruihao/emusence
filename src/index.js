@@ -250,7 +250,18 @@ function wireControls() {
   });
 }
 
-new p5((p) => {
+const view = new URLSearchParams(location.search).get("version");
+if (view === "3d") {
+  import("./scene").then(
+    ({ makeScene }) => new p5((p) => sketch(p, makeScene)),
+    () => new p5(sketch)
+  );
+} else new p5(sketch);
+
+function sketch(p, makeScene) {
+  function world(x, y) {
+    return water?.world?.(x, y) ?? { x, y };
+  }
   let tick = 0,
     fishCount = 0,
     hover;
@@ -299,7 +310,7 @@ new p5((p) => {
     recluster();
   }
   function repaint() {
-    paintPond(p, obstacles, guided);
+    if (!water?.world) paintPond(p, obstacles, guided);
     water?.refreshPads?.();
     $("clear").disabled = !obstacles.length;
   }
@@ -326,8 +337,19 @@ new p5((p) => {
     const canvas = p.createCanvas(p.windowWidth, p.windowHeight).elt;
     canvas.setAttribute("aria-label", "Koi pond. Click to place a lily pad.");
     if (guided) {
-      p.pondFrame = (x, y) => pondFrame(x, y, p.width, p.height);
-      water = makeWater($("surface"), canvas, leaves);
+      const surface = $("surface");
+      if (makeScene && surface.getContext("webgl2", { antialias: true })) {
+        water = makeScene(surface, canvas, leaves, p, obstacles, flock);
+      } else {
+        const overhead = view === "2d" || view === "3d";
+        if (view === "3d")
+          notice("3D requires WebGL 2. Showing the overhead pond.");
+        if (overhead) document.body.style.setProperty("--cursor-ratio", 1);
+        p.pondFrame = overhead
+          ? () => ({ scale: 1, shear: 0, depth: 1 })
+          : (x, y) => pondFrame(x, y, p.width, p.height);
+        water = makeWater(surface, canvas, leaves, overhead);
+      }
       UI.population.value = Math.min(
         84,
         Math.max(32, Math.round((p.width * p.height) / 18000))
@@ -348,8 +370,7 @@ new p5((p) => {
         ];
     for (const [x, y, seed] of pads) {
       obstacles.push({
-        x: p.width * x,
-        y: p.height * y,
+        ...world(p.width * x, p.height * y),
         r: Math.min(54, p.width * 0.061),
         seed,
       });
@@ -432,8 +453,7 @@ new p5((p) => {
     };
     canvas.onclick = (e) => {
       if (dragged) return;
-      const x = e.clientX,
-        y = e.clientY;
+      const { x, y } = world(e.clientX, e.clientY);
       for (const b of flock) if (b instanceof Predator) b.setWaypoint(x, y);
       obstacles.push({
         x,
@@ -521,8 +541,10 @@ new p5((p) => {
         if (b instanceof Flocker) {
           const wasPlaying = b.playingMusic;
           b.playMusic(tick);
-          if (!wasPlaying && b.playingMusic && options.showOrbs)
-            water?.drop(b.position.x, b.position.y, 0.85);
+          if (!wasPlaying && b.playingMusic && options.showOrbs) {
+            if (water?.world) water.splash(b.position.x, b.position.y, 0.85);
+            else water?.drop(b.position.x, b.position.y, 0.85);
+          }
         }
       }
       if (opening) {
@@ -554,4 +576,4 @@ new p5((p) => {
       p.circle(...hover, Math.min(104, p.width * 0.13));
     }
   };
-});
+}

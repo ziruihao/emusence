@@ -69,6 +69,10 @@ export function drawFish(fish, predator, clusters, orbs, seconds) {
         clusterColors[fish.cluster ? ((fish.cluster - 1) % 7) + 1 : 0]
       )
     : coats[pattern % coats.length];
+  if (p.modelFish) {
+    p.modelFish(fish, base, spot, predator, orbs);
+    return;
+  }
   ctx.save();
   ctx.translate(position.x, position.y);
   if (frame) ctx.transform(frame.scale, 0, frame.shear, frame.depth, 0, 0);
@@ -186,7 +190,7 @@ function rings(ctx, x, y, r) {
   }
   ctx.restore();
 }
-function leaf(ctx, x, y, r, angle, light, rand, projected) {
+export function leaf(ctx, x, y, r, angle, light, rand, projected) {
   ctx.save();
   ctx.translate(x, y);
   if (!projected) ctx.scale(1, 0.87);

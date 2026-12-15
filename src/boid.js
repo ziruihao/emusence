@@ -21,6 +21,7 @@ export default class Boid {
   }
 
   edges() {
+    if (this.p.wrapFish) return this.p.wrapFish(this);
     const { x, y } = this.position;
     if (x > this.p.windowWidth) {
       this.position.x = 0;
